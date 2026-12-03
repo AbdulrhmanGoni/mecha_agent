@@ -2,9 +2,10 @@ import { Context, Next } from "hono";
 import { routePath } from "hono/route";
 import { requestLatencyRanges } from "../constant/requestLatencyRanges.ts";
 import parsedEnvVariables from "../configurations/parseEnvironmentVariables.ts";
+import type { KVStore } from "../runtime/contracts.ts";
 
 export class MetricsMiddleware {
-    constructor(private kvStoreClient: Deno.Kv) { }
+    constructor(private kvStoreClient: KVStore) { }
 
     private excludeRoutes = ["/api/metrics", "/health-check"]
 

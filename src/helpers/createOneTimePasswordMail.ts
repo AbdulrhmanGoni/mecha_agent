@@ -1,6 +1,5 @@
-const decoder = new TextDecoder()
+import template from "../constant/html-mails-templates/oneTimePasswordMailTemplate.min.ts";
 
-export default async function createOneTimePasswordMail(otp: string) {
-    const htmlFile = decoder.decode(await Deno.readFile("src/constant/html-mails-templates/oneTimePasswordMailTemplate.min.txt"))
-    return htmlFile.replace("${OTP}", otp)
+export default function createOneTimePasswordMail(otp: string) {
+    return template.replace("${OTP}", otp)
 };

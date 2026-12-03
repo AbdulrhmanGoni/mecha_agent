@@ -1,6 +1,6 @@
 import { bearerAuth } from "hono/bearer-auth";
 import { JwtService } from "./JwtService.ts";
-import { type Client as PostgresClient } from "deno.land/x/postgres";
+import type { KVStore } from "../runtime/contracts.ts";
 import apiKeysResponseMessages from "../constant/response-messages/apiKeysResponsesMessages.ts";
 import parsedEnvVariables from "../configurations/parseEnvironmentVariables.ts";
 import { Context } from "hono";
@@ -15,7 +15,7 @@ type GuardRouteOptions = {
 export class GuardService {
     constructor(
         private readonly jwtService: JwtService,
-        private readonly kv: Deno.Kv,
+        private readonly kv: KVStore,
         private readonly apiKeysService: ApiKeysService,
     ) {
         if (parsedEnvVariables.ENVIRONMENT === "production") {

@@ -3,14 +3,14 @@ import { Context } from "hono";
 import { routePath } from "hono/route";
 import { HTTPException } from "hono/http-exception";
 import parsedEnvVariables from "../configurations/parseEnvironmentVariables.ts";
-import * as Sentry from "sentry";
+import { captureException } from "../observability/errorReporter.ts";
 
 export default async (err: Error | HTTPResponseError, c: Context<BlankEnv, never, never>) => {
     if (parsedEnvVariables.ENVIRONMENT !== "production") {
         console.log(err)
     }
 
-    Promise.resolve().then(() => Sentry.captureException(err, {
+    Promise.resolve().then(() => captureException(err, {
         user: { email: (c.var as Record<string, string> | undefined)?.userEmail },
         extra: {
             route: `${c.req.method} ${routePath(c)}`,

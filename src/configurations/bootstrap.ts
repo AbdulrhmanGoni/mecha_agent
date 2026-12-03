@@ -1,12 +1,13 @@
 import { QdrantClient } from "qdrant";
-import { Client as PostgresClient } from "deno.land/x/postgres";
 import { UTApi } from "uploadthing/server";
 import parsedEnvVariables from "./parseEnvironmentVariables.ts";
 import { bootstrapEmbeddingClient } from "./bootstrapEmbeddingClient.ts";
 import { bootstrapLLMClient } from "./bootstrapLLMClient.ts";
 import { kvStoreClient } from "./denoKvStoreClient.ts";
 import { bootstrapPaymentGatewayClient } from "./bootstrapPaymentGatewayClient.ts";
-import { qStashClient } from "./qStashClient.ts";
+import { createQStashClient } from "./qStashClient.ts";
+import { DenoDatabaseClient } from "../runtime/denoDatabase.ts";
+import { MailsSenderService } from "../services/MailsSenderService.ts";
 
 export async function bootstrapConfigurations() {
     const llmClient = await bootstrapLLMClient()
@@ -22,7 +23,7 @@ export async function bootstrapConfigurations() {
         port: parsedEnvVariables.VECTOR_DB_PORT
     });
 
-    const databaseClient = new PostgresClient({
+    const databaseClient = new DenoDatabaseClient({
         user: parsedEnvVariables.DB_USERNAME,
         password: parsedEnvVariables.DB_PASSWORD,
         hostname: parsedEnvVariables.DB_HOST,
@@ -30,7 +31,10 @@ export async function bootstrapConfigurations() {
         database: parsedEnvVariables.DB_NAME,
     });
 
-    const stripePaymentGatewayClient = bootstrapPaymentGatewayClient();
+    const stripePaymentGatewayClient = bootstrapPaymentGatewayClient(kvStoreClient);
+
+    const mailsSender = new MailsSenderService();
+    const qStashClient = createQStashClient();
 
     await databaseClient.connect();
 
@@ -43,5 +47,6 @@ export async function bootstrapConfigurations() {
         kvStoreClient,
         stripePaymentGatewayClient,
         qStashClient,
+        mailsSender,
     }
 };

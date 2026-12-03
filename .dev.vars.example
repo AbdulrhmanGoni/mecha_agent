@@ -3,20 +3,64 @@
 
 PHASE0_SPIKE_TOKEN=local-spike
 
-# Gemini (optional for Phase 0; the /spike/gemini endpoint returns a clear error if unset)
-GEMINI_API_KEY=
+# --- Core runtime -----------------------------------------------------------
 
-# Qdrant (local Docker Compose defaults shown)
+# Required for auth. A dev-only fallback is used when this is unset and
+# ENVIRONMENT is not "production".
+JWT_SECRET_KEY=
+
+# Public origin used by QStash to call the Worker. QStash itself is optional
+# locally; background-task publishing is skipped when URL/token are unset.
+SERVER_URL=http://localhost:8787
+QSTASH_URL=
+QSTASH_TOKEN=
+QSTASH_CURRENT_SIGNING_KEY=
+QSTASH_NEXT_SIGNING_KEY=
+
+# --- Database / vector database --------------------------------------------
+
+# The Worker derives DB_* from the Hyperdrive connection string. In local
+# development Wrangler uses `localConnectionString` from wrangler.jsonc.
 VECTOR_DB_HOST=localhost
 VECTOR_DB_PORT=6333
 VECTOR_DB_API_KEY=
 
-# UploadThing (optional; the /spike/uploadthing endpoint returns a clear error if unset)
-OBJECT_STORAGE_ACCESS_TOKEN=
+# --- Upstash Redis ----------------------------------------------------------
 
-# Upstash Redis (optional for Phase 0; the /spike/redis endpoint returns a clear error if unset)
 UPSTASH_REDIS_REST_URL=
 UPSTASH_REDIS_REST_TOKEN=
 
-# Sentry (optional; the /spike/sentry endpoint returns a clear error if unset)
+# --- LLM / embeddings -------------------------------------------------------
+
+# Development uses Ollama; production uses Gemini.
+OLLAMA_HOST=http://127.0.0.1:11434
+MODEL_NAME=qwen2.5:3b-instruct
+EMBEDDING_MODEL_NAME=all-minilm:l6-v2
+GEMINI_API_KEY=
+
+# --- Object storage ---------------------------------------------------------
+
+OBJECT_STORAGE_ACCESS_TOKEN=
+
+# --- Mail -------------------------------------------------------------------
+
+# The Worker uses Mailjet's HTTP API. Without a key it logs mails in
+# development instead of sending them.
+MAIL_SENDER_USER=
+MAIL_SENDER_PASS=
+MAIL_SENDER_KEY=
+MAIL_SENDER_HOST=
+MAIL_SENDER_PORT=
+
+# --- Subscriptions ----------------------------------------------------------
+
+PRO_SUBSCRIPTION_PRICE_ID=
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+SUCCESSFUL_SUBSCRIPTION_REDIRECT_URL=
+CANCEL_SUBSCRIPTION_REDIRECT_URL=
+
+# --- Observability ----------------------------------------------------------
+
 SENTRY_DSN=
+METRICS_SCRAPPER_TOKEN=

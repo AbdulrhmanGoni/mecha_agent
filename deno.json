@@ -13,7 +13,7 @@
     "bundle-html-mails-templates:prod": "deno run -R -E -W -N --env-file=.env scripts/bundleHtmlMailsTemplates.ts",
     "test:setup": "deno run --allow-run -E -R --env-file=docker/.env.testing tests/scripts/setUpTestingEnvironment.ts",
     "stop:test": "deno run --allow-run tests/scripts/stopTesting.ts",
-    "test:unit": "deno test tests/unit/index.test.ts",
+    "test:unit": "deno test --unstable-kv tests/unit/index.test.ts",
     "test:integration": "deno run --allow-run tests/scripts/runTests.ts integration",
     "test:e2e": "deno run --allow-run tests/scripts/runTests.ts e2e",
     "build:test": "docker compose -f docker/docker-compose-test.yml build testing_server",
@@ -32,8 +32,6 @@
     "sentry": "npm:@sentry/deno@^9.29.0",
     "@std/assert": "jsr:@std/assert@1",
     "deno.land/x/postgres": "https://deno.land/x/postgres@v0.19.3/mod.ts",
-    "djwt": "https://deno.land/x/djwt@v3.0.2/mod.ts",
-    "djwt/util": "https://deno.land/x/djwt@v3.0.2/util.ts",
     "@std/testing/bdd": "jsr:@std/testing/bdd",
     "@std/expect": "jsr:@std/expect",
     "hono": "jsr:@hono/hono@^4.11.9",
@@ -43,6 +41,7 @@
     "stripe": "npm:stripe",
     "uploadthing": "npm:uploadthing@^7.7.4",
     "zod": "npm:zod",
+    "jose": "npm:jose@^6.2.19",
     "@upstash/qstash": "npm:@upstash/qstash@^2.7.3"
   },
   "compilerOptions": {

@@ -1,5 +1,5 @@
 import { UTApi } from "uploadthing/server";
-import sentryClient from "../sentry.ts";
+import { captureException } from "../observability/errorReporter.ts";
 
 export class ObjectStorageService {
     constructor(private readonly utApi: UTApi) { }
@@ -8,12 +8,12 @@ export class ObjectStorageService {
         const keys = typeof urls == "string" ? this.extractKeyFromUrl(urls) : urls.map(this.extractKeyFromUrl)
         const result = await this.utApi.deleteFiles(keys)
             .catch((error) => {
-                sentryClient.captureException(error, {
+                captureException(error, {
                     extra: {
                         service: "ObjectStorageService",
                         method: "deleteFiles",
                         urls,
-                    }
+                    },
                 });
             })
 

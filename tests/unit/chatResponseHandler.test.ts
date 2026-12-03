@@ -1,7 +1,9 @@
 import { it } from "@std/testing/bdd";
 import chatResponseHandler from "../../src/helpers/chatResponseHandler.ts";
 import { expect } from "@std/expect";
-import { decoder, encoder } from "djwt/util";
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
 
 export default function chatResponseHandler_test() {
     it("Should read the readable stream and then fire `onResponseComplete` callback with the full text response", async () => {

@@ -15,9 +15,30 @@
     "forceConsistentCasingInFileNames": true
   },
   "include": [
-    "src/worker.ts",
-    "src/worker/**/*.ts",
-    "tests/phase0/**/*.ts"
+    "src/**/*.ts",
+    "types/global.d.ts",
+    "types/users.d.ts",
+    "types/instructions.d.ts",
+    "types/apiKeys.d.ts",
+    "types/agents.d.ts",
+    "types/subscriptions.d.ts",
+    "types/chats.d.ts",
+    "tests/phase0/**/*.ts",
+    "tests/phase1/**/*.ts"
   ],
-  "exclude": ["node_modules", "dist", ".wrangler"]
+  "exclude": [
+    "node_modules",
+    "dist",
+    ".wrangler",
+    "src/app.ts",
+    "src/server.ts",
+    "src/sentry.ts",
+    "src/denoCron.ts",
+    "src/configurations/bootstrap.ts",
+    "src/configurations/denoKvStoreClient.ts",
+    "src/runtime/denoDatabase.ts",
+    "src/runtime/denoKv.ts",
+    "src/services/MailsSenderService.ts",
+    "types/tests.d.ts"
+  ]
 }

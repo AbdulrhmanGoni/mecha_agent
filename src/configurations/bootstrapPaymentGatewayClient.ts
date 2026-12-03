@@ -1,13 +1,11 @@
 import { MockPaymentGatewayClient } from "./MockPaymentGatewayClient.ts";
-import { kvStoreClient } from "./denoKvStoreClient.ts";
-// import parsedEnvVariables from "./parseEnvironmentVariables.ts";
-// import { StripePaymentGatewayClient } from "./stripePaymentGatewayClient.ts";
-import Stripe from "stripe";
+import type { KVStore } from "../runtime/contracts.ts";
+import type Stripe from "stripe";
 
 /**
  * Disabled temporarily
  */
-export function bootstrapPaymentGatewayClient() {
+export function bootstrapPaymentGatewayClient(kvStoreClient: KVStore) {
     return new MockPaymentGatewayClient({} as Stripe, kvStoreClient);
 
     // if (parsedEnvVariables.ENVIRONMENT == "testing") {

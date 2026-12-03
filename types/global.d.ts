@@ -1,5 +1,3 @@
-/// <reference lib="deno.unstable" />
-
 type WithOptionalFields<Obj, Keys extends keyof Obj> = Omit<Obj, Keys> & Partial<Pick<Obj, Keys>>;
 
 type Permission = import("../src/constant/permissions.ts").Permission
@@ -10,7 +8,7 @@ type CreateJWTParams = {
     userEmail: User["email"];
 }
 
-type JWTPayload = import("djwt").Payload
+type JWTPayload = import("jose").JWTPayload
 
 type VerifyJwtResponse = {
     payload?: JWTPayload & Omit<CreateJWTParams, "maxAgeInDays"> & { apiKeyId?: string }
@@ -37,5 +35,5 @@ type BackgroundTaskMessage =
     |
     {
         task: "delete_user_legacy";
-        payload: { userEmail: string, datasetId: string }
+        payload: { userEmail: string }
     }

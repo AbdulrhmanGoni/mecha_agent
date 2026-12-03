@@ -19,6 +19,7 @@ import { SubscriptionsService } from "../services/SubscriptionsService.ts";
 import { BackgroundTasksController } from "./BackgroundTasksController.ts";
 import { BackgroundTasksService } from "../services/BackgroundTasksService.ts";
 import { QStashClient } from "../configurations/qStashClient.ts";
+import type { KVStore } from "../runtime/contracts.ts";
 
 type controllersDependencies = {
     services: {
@@ -34,7 +35,7 @@ type controllersDependencies = {
         backgroundTasksService: BackgroundTasksService;
     };
     configs: {
-        kvStoreClient: Deno.Kv;
+        kvStoreClient: KVStore;
         qStashClient: QStashClient;
     };
 }

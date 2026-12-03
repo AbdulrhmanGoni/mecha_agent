@@ -1,8 +1,8 @@
-# Phase 0 — Workers scaffold + spike
+# Phase 0 — Workers scaffold + spike (completed)
 
-This directory now has a standalone Cloudflare Workers spike that runs alongside the
-existing Deno app. Nothing in `src/server.ts`, `deno.json`, or the Deno Docker setup
-has been changed.
+Phase 0 established a standalone Cloudflare Workers spike alongside the Deno app.
+The Deno entrypoint remains `src/server.ts`; Phase 1 now ports the shared API onto
+the Worker. See [PHASE1.md](PHASE1.md) for the current migration state and setup.
 
 ## What is included
 
@@ -97,5 +97,5 @@ Hyperdrive configuration before deploying to Cloudflare.
 
 - The spike routes are disabled when `ENVIRONMENT=production`.
 - The existing Deno app is untouched; `src/server.ts` is still the Deno entrypoint.
-- Phase 1 will replace the Deno bootstrap with the per-request Workers container and
-  port the real application routes onto this Worker.
+- The real API is mounted under `/api`; the isolated spike endpoints remain available
+  outside production.

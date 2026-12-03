@@ -1,12 +1,12 @@
-import { type Client as PostgresClient } from "deno.land/x/postgres";
+import type { DatabaseClient, KVStore } from "../runtime/contracts.ts";
 import { InstructionsService } from "./InstructionsService.ts";
 import { QStashClient } from "../configurations/qStashClient.ts";
 
 export class DatasetsService {
     constructor(
-        private readonly dbClient: PostgresClient,
+        private readonly dbClient: DatabaseClient,
         private readonly instructionsService: InstructionsService,
-        private readonly kvClient: Deno.Kv,
+        private readonly kvClient: KVStore,
         private readonly qStashClient: QStashClient,
     ) {
     }

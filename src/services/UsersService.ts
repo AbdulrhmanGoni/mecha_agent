@@ -1,8 +1,9 @@
-import { type Client as PostgresClient } from "deno.land/x/postgres";
+import type { DatabaseClient, KVStore } from "../runtime/contracts.ts";
 import { PasswordHasher } from "../helpers/passwordHasher.ts";
 import { ObjectStorageService } from "./ObjectStorageService.ts";
 import { plans } from "../constant/plans.ts";
 import { SubscriptionsService } from "./SubscriptionsService.ts";
+import type { QStashClient } from "../configurations/qStashClient.ts";
 
 const userRowFieldsNamesMap: Record<string, string> = {
     lastSignIn: "last_sign_in",
@@ -10,10 +11,11 @@ const userRowFieldsNamesMap: Record<string, string> = {
 
 export class UsersService {
     constructor(
-        private readonly dbClient: PostgresClient,
+        private readonly dbClient: DatabaseClient,
         private readonly objectStorage: ObjectStorageService,
-        private readonly kvStore: Deno.Kv,
+        private readonly kvStore: KVStore,
         private readonly subscriptionsService: SubscriptionsService,
+        private readonly qStashClient: QStashClient,
     ) { }
 
     async create(userInput: SignUpUserInput) {
@@ -168,22 +170,26 @@ export class UsersService {
         });
 
         if (userDeleted) {
-            const aSecond = 1000;
-            const aMinute = aSecond * 60;
-            const enqueueingResult = await this.kvStore.enqueue(
+            const enqueued = await this.qStashClient.enqueue(
+                "background-tasks",
                 { task: "delete_user_legacy", payload: { userEmail: email } },
-                {
-                    keysIfUndelivered: [["delete_user_legacy", email, Date.now()]],
-                    backoffSchedule: [aSecond * 10, aMinute, aMinute * 5, aMinute * 15],
-                    delay: aSecond * 30,
-                },
+                { delay: 30 },
             );
 
-            if (enqueueingResult.ok) {
+            if (enqueued) {
                 return true;
             }
 
-            throw new Error(`Failed to enqueue user deletion task for '${email}'`);
+            if (this.qStashClient.configured) {
+                throw new Error(`Failed to enqueue user deletion task for '${email}'`);
+            }
+
+            // Local development can run without QStash. The user is deleted,
+            // but the delayed legacy-data cleanup is skipped.
+            console.warn(
+                `QStash is not configured; skipping legacy cleanup for '${email}'.`,
+            );
+            return true;
         }
 
         return false

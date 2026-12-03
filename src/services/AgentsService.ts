@@ -1,5 +1,5 @@
 import { plans } from "../constant/plans.ts";
-import { type Client as PostgresClient } from "deno.land/x/postgres";
+import type { DatabaseClient, KVStore } from "../runtime/contracts.ts";
 import { ObjectStorageService } from "./ObjectStorageService.ts";
 import { SubscriptionsService } from "./SubscriptionsService.ts";
 import { QStashClient } from "../configurations/qStashClient.ts";
@@ -16,9 +16,9 @@ const agentRowFieldsNamesMap: Record<string, string> = {
 
 export class AgentsService {
     constructor(
-        private dbClient: PostgresClient,
+        private dbClient: DatabaseClient,
         private objectStorageService: ObjectStorageService,
-        private kvStore: Deno.Kv,
+        private kvStore: KVStore,
         private readonly subscriptionsService: SubscriptionsService,
         private qStashClient: QStashClient,
     ) { }

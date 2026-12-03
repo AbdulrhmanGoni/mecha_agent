@@ -1,4 +1,4 @@
-import { encoder } from "djwt/util";
+const encoder = new TextEncoder();
 
 type ChatResponseStreamHandlerParams<T> = {
     llmResponse: ReadableStream<T>;

@@ -1,4 +1,4 @@
-import { type Client as PostgresClient } from "deno.land/x/postgres";
+import type { DatabaseClient } from "../runtime/contracts.ts";
 import { PasswordHasher } from "../helpers/passwordHasher.ts";
 import genDateAfterNDays from "../helpers/genDateAfterNDays.ts";
 import crypto from "node:crypto";
@@ -7,7 +7,7 @@ import generateApiKeySecret from "../helpers/generateApiKeySecret.ts";
 
 export class ApiKeysService {
     constructor(
-        private readonly dbClient: PostgresClient,
+        private readonly dbClient: DatabaseClient,
     ) { }
 
     private apiKeySecretLength = 46

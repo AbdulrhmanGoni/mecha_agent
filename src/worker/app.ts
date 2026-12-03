@@ -1,5 +1,6 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import type { WorkerEnv } from "./env.ts";
+import { getWorkerApp } from "./runtime/app.ts";
 import {
   runGeminiSpike,
   runPostgresSpike,
@@ -33,6 +34,24 @@ app.get("/health-check", (c) =>
     timestamp: new Date().toISOString(),
   }),
 );
+
+const proxyToApplication = async (
+  c: Context<{ Bindings: WorkerEnv }>,
+) => {
+  const application = await getWorkerApp(c.env);
+  let executionCtx: ExecutionContext | undefined;
+
+  try {
+    executionCtx = c.executionCtx as unknown as ExecutionContext;
+  } catch {
+    executionCtx = undefined;
+  }
+
+  return application.fetch(c.req.raw, c.env, executionCtx);
+};
+
+app.all("/api", proxyToApplication);
+app.all("/api/*", proxyToApplication);
 
 app.get("/spike", (c) =>
   c.json({

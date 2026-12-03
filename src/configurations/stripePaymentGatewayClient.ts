@@ -1,9 +1,10 @@
-import Stripe from "stripe";
+import type Stripe from "stripe";
 import parsedEnvVariables from "./parseEnvironmentVariables.ts";
+import type { KVStore } from "../runtime/contracts.ts";
 
 export class StripePaymentGatewayClient {
-    constructor(private stripe: Stripe, private kv: Deno.Kv) {
-        if (parsedEnvVariables.ENVIRONMENT !== "testing") {
+    constructor(private stripe: Stripe, private kv: KVStore) {
+        if (parsedEnvVariables.ENVIRONMENT === "production") {
             if (!parsedEnvVariables.PRO_SUBSCRIPTION_PRICE_ID) {
                 throw new Error("'PRO_SUBSCRIPTION_PRICE_ID' environment variable is missing");
             }

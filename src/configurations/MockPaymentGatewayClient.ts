@@ -1,8 +1,9 @@
-import Stripe from "stripe";
+import type Stripe from "stripe";
+import type { KVStore } from "../runtime/contracts.ts";
 import { StripePaymentGatewayClient } from "./stripePaymentGatewayClient.ts";
 
 export class MockPaymentGatewayClient extends StripePaymentGatewayClient {
-    constructor(private _stripe: Stripe, private _kv: Deno.Kv) {
+    constructor(private _stripe: Stripe, private _kv: KVStore) {
         super(_stripe, _kv)
     }
 

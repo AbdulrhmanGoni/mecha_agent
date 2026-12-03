@@ -1,23 +1,23 @@
+import type { KVKey, KVStore, MailsSender } from "../runtime/contracts.ts";
 import { UsersService } from "./UsersService.ts";
 import { PasswordHasher } from "../helpers/passwordHasher.ts";
-import { MailsSenderService } from "./MailsSenderService.ts";
 import generateOTP from "../helpers/generateOTP.ts";
 import createOneTimePasswordMail from "../helpers/createOneTimePasswordMail.ts";
 import randomString from "../helpers/randomString.ts";
 
-function formVerifiedEmailRecord(email: string, validFor: ValidationPurpose): Deno.KvKey {
+function formVerifiedEmailRecord(email: string, validFor: ValidationPurpose): KVKey {
     return ["verified-emails", validFor, email]
 }
 
-function formLoginTriesRecordKey(email: string): Deno.KvKey {
+function formLoginTriesRecordKey(email: string): KVKey {
     return ["login-tries", email]
 }
 
 export class AuthService {
     constructor(
         private readonly usersService: UsersService,
-        private readonly mailsSenderService: MailsSenderService,
-        private readonly kvStore: Deno.Kv,
+        private readonly mailsSenderService: MailsSender,
+        private readonly kvStore: KVStore,
     ) { }
 
     protected otpVerificationPeriodInMs = 60000 * 3; // 3 minutes
@@ -142,7 +142,7 @@ export class AuthService {
     }
 
     async verifyOTP({ email, otp, signature, purpose }: VerifyEmailResponseInput) {
-        const otpRecordKey: Deno.KvKey = ["OTPs", email]
+        const otpRecordKey: KVKey = ["OTPs", email]
         const { value } = await this.kvStore.get<OneTimePasswordRecord>(otpRecordKey);
 
         if (otp === value?.otp && signature === value?.signature) {

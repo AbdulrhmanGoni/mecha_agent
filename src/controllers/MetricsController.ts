@@ -1,8 +1,9 @@
 import { Context } from "hono";
 import { requestLatencyRanges } from "../constant/requestLatencyRanges.ts";
+import type { KVStore } from "../runtime/contracts.ts";
 
 export class MetricsController {
-    constructor(private kvStoreClient: Deno.Kv) { }
+    constructor(private kvStoreClient: KVStore) { }
 
     private async getTrafficMetrics() {
         const metrics: string[] = [];
@@ -15,7 +16,7 @@ export class MetricsController {
         }
 
         const latenciesKeys = requestLatencyRanges.map((range) => ["http_requests_latencies", range]);
-        const latencies = await this.kvStoreClient.getMany<bigint[]>(latenciesKeys);
+        const latencies = await this.kvStoreClient.getMany<bigint>(latenciesKeys);
 
         return {
             metrics,

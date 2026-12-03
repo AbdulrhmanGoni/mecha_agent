@@ -1,4 +1,5 @@
 import "./sentry.ts";
+import "./denoCron.ts";
 import bootstrapApp from "./app.ts";
 import parsedEnvVariables from "./configurations/parseEnvironmentVariables.ts";
 

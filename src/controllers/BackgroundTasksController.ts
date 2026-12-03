@@ -15,17 +15,12 @@ export class BackgroundTasksController {
         const body = await c.req.text();
         const url = c.req.url;
 
-        try {
-            const isValid = await this.qStashClient.receiver.verify({ body, signature, url });
-            if (!isValid) return c.text("Invalid signature", 401);
-        } catch (error) {
-            console.error("QStash signature verification failed:", error);
-            return c.text("Verification failed", 401);
-        }
+        const isValid = await this.qStashClient.verifySignature(body, signature, url);
+        if (!isValid) return c.text("Invalid signature", 401);
 
         try {
             const payload = JSON.parse(body) as BackgroundTaskMessage;
-            this.backgroundTasksService.handleTask(payload);
+            await this.backgroundTasksService.handleTask(payload);
             return c.text("OK", 200);
         } catch (error) {
             console.error("Failed to parse/handle background task:", error);

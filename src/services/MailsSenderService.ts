@@ -2,8 +2,9 @@ import { Transporter, createTransport } from 'nodemailer';
 import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 import parsedEnvVariables from "../configurations/parseEnvironmentVariables.ts";
 import Mailjet from 'node-mailjet';
+import type { MailsSender } from "../runtime/contracts.ts";
 
-export class MailsSenderService {
+export class MailsSenderService implements MailsSender {
     private transporter?: Transporter<SMTPTransport.SentMessageInfo, SMTPTransport.Options>
     private mailjet?: Mailjet.Client
     constructor() {

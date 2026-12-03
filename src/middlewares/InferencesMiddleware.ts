@@ -2,10 +2,11 @@ import { Context, Next } from "hono";
 import chatsResponsesMessages from "../constant/response-messages/chatsResponsesMessages.ts";
 import { plans } from "../constant/plans.ts";
 import { SubscriptionsService } from "../services/SubscriptionsService.ts";
+import type { KVStore } from "../runtime/contracts.ts";
 
 export class InferencesMiddleware {
     constructor(
-        private kvStoreClient: Deno.Kv,
+        private kvStoreClient: KVStore,
         private subscriptionsService: SubscriptionsService
     ) { }
 

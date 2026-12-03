@@ -1,4 +1,4 @@
-import { create, verify, getNumericDate, Header, Payload } from "djwt";
+import { SignJWT, jwtVerify } from "jose";
 import parsedEnvVariables from "../configurations/parseEnvironmentVariables.ts";
 import genDateAfterNDays from "../helpers/genDateAfterNDays.ts";
 
@@ -21,16 +21,22 @@ export class JwtService {
 
     async generateJwt(options: CreateJWTParams, additionalPayload?: Record<string, string>) {
         const expirationDate = options.maxAgeInDays ? genDateAfterNDays(options.maxAgeInDays) : undefined;
-        const payload: Payload = {
-            exp: expirationDate && getNumericDate(expirationDate),
+        const payload: JWTPayload = {
             permissions: options.permissions,
             email: options.userEmail,
             ...additionalPayload
         };
 
-        const header: Header = { alg: "HS512", typ: "JWT", };
+        let jwtBuilder = new SignJWT(payload)
+            .setProtectedHeader({ alg: "HS512", typ: "JWT" });
 
-        const jwt = await create(header, payload, this.JWT_SECRET_CRYPTO_KEY);
+        if (expirationDate) {
+            jwtBuilder = jwtBuilder.setExpirationTime(
+                Math.floor(expirationDate.getTime() / 1000),
+            );
+        }
+
+        const jwt = await jwtBuilder.sign(this.getKey());
 
         return {
             jwt,
@@ -40,11 +46,24 @@ export class JwtService {
 
     async verifyJwt(token: string): Promise<VerifyJwtResponse> {
         try {
-            const payload = await verify<Required<VerifyJwtResponse>["payload"]>(token, this.JWT_SECRET_CRYPTO_KEY);
-            return { payload };
+            const { payload } = await jwtVerify(token, this.getKey(), {
+                algorithms: ["HS512"],
+            });
+
+            return {
+                payload: payload as Required<VerifyJwtResponse>["payload"],
+            };
         } catch (error) {
             const e = error as Error
             return { errorMessage: e.message };
         }
+    }
+
+    private getKey(): CryptoKey {
+        if (!this.JWT_SECRET_CRYPTO_KEY) {
+            throw new Error("JwtService has not been initialized");
+        }
+
+        return this.JWT_SECRET_CRYPTO_KEY;
     }
 }

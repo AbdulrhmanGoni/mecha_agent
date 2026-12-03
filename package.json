@@ -16,21 +16,29 @@
     "db:migrate": "dbmate --url \"$DATABASE_URL\" up"
   },
   "dependencies": {
-    "@google/genai": "^3.7.0",
+    "@google/genai": "1.8.0",
     "@sentry/cloudflare": "^11.23.0",
+    "@upstash/qstash": "2.10.1",
     "@upstash/redis": "^1.41.1",
-    "hono": "^4.13.23",
+    "hono": "4.11.9",
     "jose": "^6.2.19",
+    "ollama": "0.5.13",
     "pg": "^8.23.1",
-    "qdrant": "npm:@qdrant/js-client-rest@^1.20.0",
+    "qdrant": "npm:@qdrant/js-client-rest@1.12.0",
+    "stripe": "18.3.0",
     "uploadthing": "^7.7.4",
-    "zod": "^4.6.7"
+    "zod": "3.25.69"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261201.1",
+    "@deno/kv": "^0.13.0",
+    "@sentry/deno": "^9.47.2",
     "@types/node": "^26.6.11",
+    "@types/nodemailer": "^6.4.24",
     "@types/pg": "^8.23.1",
     "dbmate": "^2.38.2",
+    "node-mailjet": "^6.0.11",
+    "nodemailer": "^7.0.13",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2",
     "wrangler": "^4.170.0"

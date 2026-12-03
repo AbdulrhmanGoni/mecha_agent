@@ -44,13 +44,89 @@ export const envSchema = z.object({
 
     METRICS_SCRAPPER_TOKEN: z.string().optional(),
 
-    QSTASH_URL: z.string(),
-    QSTASH_TOKEN: z.string(),
-    SERVER_URL: z.string(),
+    QSTASH_URL: z.string().default(""),
+    QSTASH_TOKEN: z.string().default(""),
+    SERVER_URL: z.string().default(""),
     QSTASH_NEXT_SIGNING_KEY: z.string().default(""),
     QSTASH_CURRENT_SIGNING_KEY: z.string().default(""),
 });
 
-const parsedEnvVariables = parseEnvironmentVariables(envSchema);
+export type EnvironmentVariables = z.infer<typeof envSchema>;
 
-export default parsedEnvVariables
+type DenoLike = {
+    env?: {
+        get(key: string): string | undefined;
+    };
+};
+
+let source: Record<string, string | undefined> | undefined;
+let cached: EnvironmentVariables | undefined;
+
+function readDenoEnvironment(): Record<string, string | undefined> {
+    const deno = (globalThis as { Deno?: DenoLike }).Deno;
+
+    if (!deno?.env) {
+        throw new Error(
+            "Environment variables are not initialized. Call initializeEnvVariables() before using parsedEnvVariables.",
+        );
+    }
+
+    const values: Record<string, string | undefined> = {};
+
+    for (const key in envSchema.shape) {
+        values[key] = deno.env.get(key);
+    }
+
+    return values;
+}
+
+/**
+ * Seeds the environment snapshot for the current isolate.
+ *
+ * Deno reads `Deno.env` lazily, so the Deno entrypoint does not need to call
+ * this. The Worker calls it once per isolate with the `env` bindings.
+ */
+export function initializeEnvVariables(
+    values: Record<string, string | undefined>,
+): void {
+    source = values;
+    cached = undefined;
+}
+
+export function getEnvVariables(): EnvironmentVariables {
+    cached ??= parseEnvironmentVariables(
+        envSchema,
+        source ?? readDenoEnvironment(),
+    );
+
+    return cached;
+}
+
+export function resetEnvVariablesForTests(): void {
+    source = undefined;
+    cached = undefined;
+}
+
+/**
+ * A lazy proxy keeps module-level imports side-effect free. Runtime-specific
+ * entrypoints initialize the source before any value is read.
+ */
+export const parsedEnvVariables = new Proxy({} as EnvironmentVariables, {
+    get(_target, property) {
+        return getEnvVariables()[property as keyof EnvironmentVariables];
+    },
+    has(_target, property) {
+        return property in getEnvVariables();
+    },
+    ownKeys() {
+        return Reflect.ownKeys(getEnvVariables());
+    },
+    getOwnPropertyDescriptor(_target, property) {
+        return Object.getOwnPropertyDescriptor(
+            getEnvVariables(),
+            property,
+        );
+    },
+});
+
+export default parsedEnvVariables;

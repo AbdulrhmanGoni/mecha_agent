@@ -3,7 +3,11 @@ import { EmbeddingService } from "./EmbeddingService.ts";
 import { VectorDatabaseService } from "./VectorDatabaseService.ts";
 import { InstructionsService } from "./InstructionsService.ts";
 import { LLMService } from "./LLMService.ts";
-import { Client as PostgresClient } from "deno.land/x/postgres";
+import type {
+    DatabaseClient,
+    KVStore,
+    MailsSender,
+} from "../runtime/contracts.ts";
 import { ApiKeysService } from "./ApiKeysService.ts";
 import { JwtService } from "./JwtService.ts";
 import { AuthService } from "./AuthService.ts";
@@ -15,20 +19,20 @@ import { DatasetsService } from "./DatasetsService.ts";
 import { UsersService } from "./UsersService.ts";
 import { SubscriptionsService } from "./SubscriptionsService.ts";
 import { BackgroundTasksService } from "./BackgroundTasksService.ts";
-import { MailsSenderService } from "./MailsSenderService.ts";
 import { StripePaymentGatewayClient } from "../configurations/stripePaymentGatewayClient.ts";
 import { UTApi } from "uploadthing/server";
 import { QStashClient } from "../configurations/qStashClient.ts";
 
 type ServicesDependencies = {
     vectorDatabaseClient: QdrantClient;
-    databaseClient: PostgresClient;
+    databaseClient: DatabaseClient;
     embeddingClient: EmbeddingClientInterface;
     llmClient: LLMClientInterface;
     utApi: UTApi;
-    kvStoreClient: Deno.Kv;
+    kvStoreClient: KVStore;
     stripePaymentGatewayClient: StripePaymentGatewayClient;
     qStashClient: QStashClient;
+    mailsSender: MailsSender;
 }
 
 export async function bootstrapServices(dependencies: ServicesDependencies) {
@@ -50,15 +54,19 @@ export async function bootstrapServices(dependencies: ServicesDependencies) {
     const jwtService = new JwtService();
     await jwtService.init();
 
-    const usersService = new UsersService(dependencies.databaseClient, objectStorageService, dependencies.kvStoreClient, subscriptionsService);
+    const usersService = new UsersService(
+        dependencies.databaseClient,
+        objectStorageService,
+        dependencies.kvStoreClient,
+        subscriptionsService,
+        dependencies.qStashClient,
+    );
 
     const chatsService = new ChatsService(dependencies.databaseClient, vectorDatabaseService, llmService);
 
     const apiKeysService = new ApiKeysService(dependencies.databaseClient);
 
-    const mailsSenderService = new MailsSenderService();
-
-    const authService = new AuthService(usersService, mailsSenderService, dependencies.kvStoreClient);
+    const authService = new AuthService(usersService, dependencies.mailsSender, dependencies.kvStoreClient);
 
     const guardService = new GuardService(jwtService, dependencies.kvStoreClient, apiKeysService);
 
@@ -95,7 +103,7 @@ export async function bootstrapServices(dependencies: ServicesDependencies) {
         guardService,
         datasetsService,
         subscriptionsService,
-        mailsSenderService,
+        mailsSender: dependencies.mailsSender,
         backgroundTasksService,
     }
 };

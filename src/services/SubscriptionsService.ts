@@ -1,10 +1,11 @@
+import type { KVStore } from "../runtime/contracts.ts";
 import { StripePaymentGatewayClient } from "../configurations/stripePaymentGatewayClient.ts";
-import Stripe from "stripe";
+import type Stripe from "stripe";
 
 export class SubscriptionsService {
     constructor(
         private stripePaymentGatewayClient: StripePaymentGatewayClient,
-        private kvStoreClient: Deno.Kv,
+        private kvStoreClient: KVStore,
     ) { }
 
     async createSubscriptionSession(userEmail: string, plan: Plan) {

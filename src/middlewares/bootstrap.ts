@@ -1,12 +1,12 @@
 import { SubscriptionsService } from "../services/SubscriptionsService.ts";
 import { InferencesMiddleware } from "./InferencesMiddleware.ts";
 import { MetricsMiddleware } from "./MetricsMiddleware.ts";
-import { Client as PostgresClient } from "deno.land/x/postgres";
+import type { DatabaseClient, KVStore } from "../runtime/contracts.ts";
 
 type MiddlewaresDependencies = {
     configs: {
-        kvStoreClient: Deno.Kv;
-        databaseClient: PostgresClient;
+        kvStoreClient: KVStore;
+        databaseClient: DatabaseClient;
     },
     services: {
         subscriptionsService: SubscriptionsService,

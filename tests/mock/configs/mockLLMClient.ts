@@ -1,4 +1,4 @@
-import { encoder } from "djwt/util";
+const encoder = new TextEncoder();
 
 export const mockLLMResponse = "Abdulrhman Goni will be a great software engineer"
 
