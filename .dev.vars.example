@@ -1,0 +1,22 @@
+# Copy this file to .dev.vars and fill in the values you want to exercise.
+# Wrangler loads .dev.vars automatically for local development.
+
+PHASE0_SPIKE_TOKEN=local-spike
+
+# Gemini (optional for Phase 0; the /spike/gemini endpoint returns a clear error if unset)
+GEMINI_API_KEY=
+
+# Qdrant (local Docker Compose defaults shown)
+VECTOR_DB_HOST=localhost
+VECTOR_DB_PORT=6333
+VECTOR_DB_API_KEY=
+
+# UploadThing (optional; the /spike/uploadthing endpoint returns a clear error if unset)
+OBJECT_STORAGE_ACCESS_TOKEN=
+
+# Upstash Redis (optional for Phase 0; the /spike/redis endpoint returns a clear error if unset)
+UPSTASH_REDIS_REST_URL=
+UPSTASH_REDIS_REST_TOKEN=
+
+# Sentry (optional; the /spike/sentry endpoint returns a clear error if unset)
+SENTRY_DSN=
