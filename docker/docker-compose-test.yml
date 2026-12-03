@@ -35,7 +35,7 @@ services:
     restart: always
 
   testing_vector_database:
-    image: qdrant/qdrant:v1.13.3
+    image: qdrant/qdrant:latest
     container_name: testing_vector_database_container
     ports:
       - 10003:6333

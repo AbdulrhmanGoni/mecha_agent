@@ -45,7 +45,7 @@ services:
       - development-network
 
   dev_vector_database:
-    image: qdrant/qdrant:v1.13.3
+    image: qdrant/qdrant:latest
     container_name: dev_vector_database_container
     ports:
       - 6333:6333
