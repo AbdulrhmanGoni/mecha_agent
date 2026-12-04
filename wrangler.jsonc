@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "mecha-agent-phase0",
+  "name": "mecha-agent",
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-03",
   "compatibility_flags": ["nodejs_compat"],
@@ -12,10 +12,6 @@
   },
   "dev": {
     "port": 8787
-  },
-  "vars": {
-    "ENVIRONMENT": "development",
-    "GEMINI_MODEL_NAME": "gemini-2.5-flash"
   },
   "hyperdrive": [
     {

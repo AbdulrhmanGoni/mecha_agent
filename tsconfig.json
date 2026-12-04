@@ -23,8 +23,8 @@
     "types/agents.d.ts",
     "types/subscriptions.d.ts",
     "types/chats.d.ts",
-    "tests/phase0/**/*.ts",
-    "tests/phase1/**/*.ts"
+    "tests/phase1/**/*.ts",
+    "tests/phase2/**/*.ts"
   ],
   "exclude": [
     "node_modules",

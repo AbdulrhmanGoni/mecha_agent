@@ -4,7 +4,7 @@ export type HyperdriveBinding = {
 
 export type WorkerEnv = {
   HYPERDRIVE?: HyperdriveBinding;
-  ENVIRONMENT?: string;
+  ENVIRONMENT: "development" | "testing" | "production";
   SENTRY_DSN?: string;
   GEMINI_API_KEY?: string;
   GEMINI_MODEL_NAME?: string;
@@ -14,7 +14,6 @@ export type WorkerEnv = {
   OBJECT_STORAGE_ACCESS_TOKEN?: string;
   UPSTASH_REDIS_REST_URL?: string;
   UPSTASH_REDIS_REST_TOKEN?: string;
-  PHASE0_SPIKE_TOKEN?: string;
   JWT_SECRET_KEY?: string;
   QSTASH_URL?: string;
   QSTASH_TOKEN?: string;

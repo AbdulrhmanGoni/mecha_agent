@@ -9,19 +9,30 @@ import { PgDatabaseClient } from "../../runtime/pgDatabase.ts";
 import { UpstashKvStore } from "../../runtime/upstashKv.ts";
 import type { WorkerEnv } from "../env.ts";
 import { initializeWorkerEnv } from "./env.ts";
+import type { WorkerRequestLifecycle } from "./lifecycle.ts";
 import { WorkerMailsSender } from "./mailsSender.ts";
 
-export async function bootstrapWorkerConfigurations(env: WorkerEnv) {
+export async function bootstrapWorkerConfigurations(
+    env: WorkerEnv,
+    lifecycle: WorkerRequestLifecycle,
+) {
     initializeWorkerEnv(env);
 
-    if ((env.ENVIRONMENT ?? "development") === "production") {
+    if (env.ENVIRONMENT === "production") {
         const requiredBindings = [
             "JWT_SECRET_KEY",
+            "GEMINI_API_KEY",
+            "MODEL_NAME",
+            "EMBEDDING_MODEL_NAME",
             "SERVER_URL",
             "QSTASH_URL",
             "QSTASH_TOKEN",
             "QSTASH_CURRENT_SIGNING_KEY",
             "QSTASH_NEXT_SIGNING_KEY",
+            "UPSTASH_REDIS_REST_URL",
+            "UPSTASH_REDIS_REST_TOKEN",
+            "VECTOR_DB_HOST",
+            "OBJECT_STORAGE_ACCESS_TOKEN",
             "MAIL_SENDER_USER",
             "MAIL_SENDER_PASS",
             "MAIL_SENDER_KEY",
@@ -52,7 +63,9 @@ export async function bootstrapWorkerConfigurations(env: WorkerEnv) {
         );
     }
 
-    const llmClient = await bootstrapLLMClient();
+    const llmClient = await bootstrapLLMClient((completion) =>
+        lifecycle.defer(completion)
+    );
     const embeddingClient = await bootstrapEmbeddingClient();
 
     const utApi = new UTApi({
@@ -66,6 +79,7 @@ export async function bootstrapWorkerConfigurations(env: WorkerEnv) {
     });
 
     const databaseClient = new PgDatabaseClient(connectionString);
+    lifecycle.setDatabaseClient(databaseClient);
     const kvStoreClient = UpstashKvStore.fromConfig(redisUrl, redisToken);
 
     await databaseClient.connect();

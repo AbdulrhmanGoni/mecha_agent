@@ -46,8 +46,18 @@ function stringBindings(env: WorkerEnv): Record<string, string | undefined> {
 }
 
 export function initializeWorkerEnv(env: WorkerEnv): void {
+    if (
+        env.ENVIRONMENT !== "development" &&
+        env.ENVIRONMENT !== "testing" &&
+        env.ENVIRONMENT !== "production"
+    ) {
+        throw new Error(
+            "ENVIRONMENT must be explicitly set to development, testing, or production",
+        );
+    }
+
     const values = stringBindings(env);
-    const environment = values.ENVIRONMENT ?? "development";
+    const environment = env.ENVIRONMENT;
     values.ENVIRONMENT = environment;
 
     const connectionString = env.HYPERDRIVE?.connectionString;

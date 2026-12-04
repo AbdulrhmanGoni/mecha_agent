@@ -1,6 +1,5 @@
 import {
-    Pool,
-    type PoolClient,
+    Client,
     type QueryResult as PgQueryResult,
 } from "pg";
 import type {
@@ -46,20 +45,32 @@ function toQueryResult<T>(
 }
 
 export class PgDatabaseClient implements DatabaseClient {
-    private readonly pool: Pool;
+    private readonly client: Client;
+    private connectPromise?: Promise<void>;
+    private connected = false;
 
-    constructor(connectionString: string, options?: { max?: number }) {
-        this.pool = new Pool({
+    constructor(connectionString: string) {
+        this.client = new Client({
             connectionString,
-            max: options?.max ?? 5,
-            idleTimeoutMillis: 10_000,
             connectionTimeoutMillis: 10_000,
         });
     }
 
     async connect(): Promise<void> {
-        // The pg Pool connects lazily. Keeping this a no-op avoids an extra
-        // round trip during isolate startup; queries will surface failures.
+        if (this.connected) {
+            return;
+        }
+
+        this.connectPromise ??= this.client.connect()
+            .then(() => {
+                this.connected = true;
+            })
+            .catch((error) => {
+                this.connectPromise = undefined;
+                throw error;
+            });
+
+        await this.connectPromise;
     }
 
     async queryObject<T>(
@@ -67,7 +78,7 @@ export class PgDatabaseClient implements DatabaseClient {
         args?: unknown[],
     ): Promise<QueryResult<T>> {
         const query = normalizeOptions(options, args);
-        const result = await this.pool.query(
+        const result = await this.client.query(
             query.text,
             (query.args ?? []) as unknown[],
         );
@@ -79,36 +90,38 @@ export class PgDatabaseClient implements DatabaseClient {
     }
 
     createTransaction(name: string): DatabaseTransaction {
-        return new PgTransaction(this.pool, name);
+        return new PgTransaction(this.client, name);
     }
 
     async end(): Promise<void> {
-        await this.pool.end();
+        await this.connectPromise?.catch(() => undefined);
+        if (!this.connected) {
+            return;
+        }
+
+        this.connected = false;
+        await this.client.end();
     }
 }
 
 class PgTransaction implements DatabaseTransaction {
-    private client: PoolClient | undefined;
+    private active = false;
     private finished = false;
 
     constructor(
-        private readonly pool: Pool,
+        private readonly client: Client,
         private readonly name: string,
     ) {}
 
     async begin(): Promise<void> {
-        if (this.client) {
-            throw new Error(`Transaction '${this.name}' is already active`);
+        if (this.active || this.finished) {
+            throw new Error(`Transaction '${this.name}' cannot be started`);
         }
 
-        const client = await this.pool.connect();
-        this.client = client;
-
         try {
-            await client.query("BEGIN");
+            await this.client.query("BEGIN");
+            this.active = true;
         } catch (error) {
-            client.release();
-            this.client = undefined;
             throw error;
         }
     }
@@ -117,11 +130,11 @@ class PgTransaction implements DatabaseTransaction {
         options: QueryObjectOptions | string,
         args?: unknown[],
     ): Promise<QueryResult<T>> {
-        const client = this.requireClient();
+        this.requireActive();
         const query = normalizeOptions(options, args);
 
         try {
-            const result = await client.query(
+            const result = await this.client.query(
                 query.text,
                 (query.args ?? []) as unknown[],
             );
@@ -137,44 +150,36 @@ class PgTransaction implements DatabaseTransaction {
     }
 
     async commit(): Promise<void> {
-        const client = this.client;
-
-        if (!client || this.finished) {
+        if (!this.active || this.finished) {
             return;
         }
 
         this.finished = true;
 
         try {
-            await client.query("COMMIT");
+            await this.client.query("COMMIT");
         } finally {
-            this.client = undefined;
-            client.release();
+            this.active = false;
         }
     }
 
     async rollback(): Promise<void> {
-        const client = this.client;
-
-        if (!client || this.finished) {
+        if (!this.active || this.finished) {
             return;
         }
 
         this.finished = true;
 
         try {
-            await client.query("ROLLBACK");
+            await this.client.query("ROLLBACK");
         } finally {
-            this.client = undefined;
-            client.release();
+            this.active = false;
         }
     }
 
-    private requireClient(): PoolClient {
-        if (!this.client) {
+    private requireActive(): void {
+        if (!this.active || this.finished) {
             throw new Error(`Transaction '${this.name}' is not active`);
         }
-
-        return this.client;
     }
 }

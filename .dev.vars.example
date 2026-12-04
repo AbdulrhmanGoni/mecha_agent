@@ -1,7 +1,7 @@
 # Copy this file to .dev.vars and fill in the values you want to exercise.
 # Wrangler loads .dev.vars automatically for local development.
 
-PHASE0_SPIKE_TOKEN=local-spike
+ENVIRONMENT=development
 
 # --- Core runtime -----------------------------------------------------------
 
@@ -27,8 +27,16 @@ VECTOR_DB_API_KEY=
 
 # --- Upstash Redis ----------------------------------------------------------
 
-UPSTASH_REDIS_REST_URL=
-UPSTASH_REDIS_REST_TOKEN=
+# Local development uses the Upstash-compatible REST proxy from
+# docker-compose-dev.yml. Replace both values with a dedicated Upstash database
+# for staging and production.
+UPSTASH_REDIS_REST_URL=http://127.0.0.1:8079
+UPSTASH_REDIS_REST_TOKEN=local-redis-token
+
+# Integration-test credentials. Use a disposable database, never the Worker's
+# staging or production database.
+UPSTASH_TEST_REDIS_REST_URL=http://127.0.0.1:8078
+UPSTASH_TEST_REDIS_REST_TOKEN=testing-redis-token
 
 # --- LLM / embeddings -------------------------------------------------------
 

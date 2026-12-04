@@ -29,7 +29,7 @@ export class InferencesMiddleware {
             return
         }
 
-        if (c.res.status > 299 && c.res.status < 200) {
+        if (c.res.status < 200 || c.res.status > 299) {
             return
         }
 

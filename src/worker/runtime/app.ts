@@ -4,51 +4,43 @@ import bootstrapMiddlewares from "../../middlewares/bootstrap.ts";
 import bootstrapRoutes from "../../routes/bootstrap.ts";
 import type { WorkerEnv } from "../env.ts";
 import { bootstrapWorkerConfigurations } from "./configurations.ts";
+import type { WorkerRequestLifecycle } from "./lifecycle.ts";
 
-export async function buildWorkerApp(env: WorkerEnv) {
-    const configurations = await bootstrapWorkerConfigurations(env);
+export async function buildWorkerApp(
+    env: WorkerEnv,
+    lifecycle: WorkerRequestLifecycle,
+) {
+    try {
+        const configurations = await bootstrapWorkerConfigurations(env, lifecycle);
+        const services = await bootstrapServices(configurations);
 
-    const services = await bootstrapServices(configurations);
+        const middlewares = bootstrapMiddlewares({
+            configs: {
+                kvStoreClient: configurations.kvStoreClient,
+                databaseClient: configurations.databaseClient,
+            },
+            services: {
+                subscriptionsService: services.subscriptionsService,
+            },
+        });
 
-    const middlewares = bootstrapMiddlewares({
-        configs: {
-            kvStoreClient: configurations.kvStoreClient,
-            databaseClient: configurations.databaseClient,
-        },
-        services: {
-            subscriptionsService: services.subscriptionsService,
-        },
-    });
+        const controllers = bootstrapControllers({
+            services,
+            configs: {
+                kvStoreClient: configurations.kvStoreClient,
+                qStashClient: configurations.qStashClient,
+            },
+        });
 
-    const controllers = bootstrapControllers({
-        services,
-        configs: {
-            kvStoreClient: configurations.kvStoreClient,
-            qStashClient: configurations.qStashClient,
-        },
-    });
-
-    return bootstrapRoutes({
-        controllers,
-        middlewares,
-        services: {
-            guardService: services.guardService,
-        },
-    });
-}
-
-let appPromise: Promise<Awaited<ReturnType<typeof buildWorkerApp>>> | undefined;
-
-/**
- * Builds the application once per isolate. If bootstrapping fails (for example
- * because a secret is missing), the next request retries instead of being
- * stuck with a rejected promise.
- */
-export function getWorkerApp(env: WorkerEnv) {
-    appPromise ??= buildWorkerApp(env).catch((error) => {
-        appPromise = undefined;
+        return bootstrapRoutes({
+            controllers,
+            middlewares,
+            services: {
+                guardService: services.guardService,
+            },
+        });
+    } catch (error) {
+        await lifecycle.close();
         throw error;
-    });
-
-    return appPromise;
+    }
 }

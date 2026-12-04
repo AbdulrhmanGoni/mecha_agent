@@ -54,6 +54,30 @@ services:
       - testing-network
     restart: always
 
+  testing_redis:
+    image: redis:7.4-alpine
+    container_name: testing_redis_container
+    ports:
+      - 10004:6379
+    networks:
+      - testing-network
+    restart: always
+
+  testing_redis_rest:
+    image: hiett/serverless-redis-http:latest
+    container_name: testing_redis_rest_container
+    ports:
+      - 8078:80
+    environment:
+      - SRH_MODE=env
+      - SRH_TOKEN=testing-redis-token
+      - SRH_CONNECTION_STRING=redis://testing_redis:6379
+    depends_on:
+      - testing_redis
+    networks:
+      - testing-network
+    restart: always
+
 networks:
   testing-network:
     driver: bridge

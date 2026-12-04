@@ -12,6 +12,9 @@
     "deploy:dry-run": "wrangler deploy --dry-run --outdir dist",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:redis": "vitest run tests/phase2/upstashKv.integration.test.ts",
+    "test:redis:local": "node --env-file=docker/.env.testing node_modules/vitest/vitest.mjs run tests/phase2/upstashKv.integration.test.ts",
+    "test:kv:local": "node --env-file=docker/.env.testing node_modules/vitest/vitest.mjs run tests/phase2",
     "test:watch": "vitest",
     "db:migrate": "dbmate --url \"$DATABASE_URL\" up"
   },

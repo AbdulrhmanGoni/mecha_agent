@@ -14,6 +14,8 @@ import {
     encodeValue,
 } from "./kvCodec.ts";
 
+const MGET_CHUNK_SIZE = 100;
+
 type MultiPipeline = {
     incrby(key: string, value: number): MultiPipeline;
     set(key: string, value: string, options?: { px?: number }): MultiPipeline;
@@ -93,17 +95,30 @@ export class UpstashKvStore implements KVStore {
     }
 
     async getMany<T>(keys: readonly KVKey[]) {
-        if (keys.length === 0) {
-            return [];
+        const values = await this.readEncoded<T>(keys.map(encodeKey));
+
+        return keys.map((key, index) => ({ key, value: values[index] }));
+    }
+
+    /**
+     * Reads values in bounded MGET batches so a large key set cannot exceed
+     * the Upstash REST request size limit.
+     */
+    private async readEncoded<T>(
+        encodedKeys: readonly string[],
+    ): Promise<Array<T | null>> {
+        const values: Array<T | null> = [];
+
+        for (let start = 0; start < encodedKeys.length; start += MGET_CHUNK_SIZE) {
+            const chunk = encodedKeys.slice(start, start + MGET_CHUNK_SIZE);
+            const chunkValues = await this.redis.mget<(string | null)[]>(...chunk);
+
+            for (const value of chunkValues) {
+                values.push(decodeValue<T>(value));
+            }
         }
 
-        const encodedKeys = keys.map(encodeKey);
-        const values = await this.redis.mget<(string | null)[]>(...encodedKeys);
-
-        return keys.map((key, index) => ({
-            key,
-            value: decodeValue<T>(values[index]),
-        }));
+        return values;
     }
 
     async set(key: KVKey, value: unknown, options?: KVSetOptions) {
@@ -137,12 +152,10 @@ export class UpstashKvStore implements KVStore {
                 continue;
             }
 
-            const values = await this.redis.mget<(string | null)[]>(
-                ...encodedKeys,
-            );
+            const values = await this.readEncoded<T>(encodedKeys);
 
             for (let index = 0; index < encodedKeys.length; index++) {
-                const value = decodeValue<T>(values[index]);
+                const value = values[index];
 
                 if (value !== null) {
                     yield { key: decodeKey(encodedKeys[index]), value };

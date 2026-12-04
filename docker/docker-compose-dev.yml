@@ -44,6 +44,30 @@ services:
     networks:
       - development-network
 
+  dev_redis:
+    image: redis:7.4-alpine
+    container_name: dev_redis_container
+    ports:
+      - 6379:6379
+    volumes:
+      - dev_redis_data:/data
+    networks:
+      - development-network
+
+  dev_redis_rest:
+    image: hiett/serverless-redis-http:latest
+    container_name: dev_redis_rest_container
+    ports:
+      - 8079:80
+    environment:
+      - SRH_MODE=env
+      - SRH_TOKEN=local-redis-token
+      - SRH_CONNECTION_STRING=redis://dev_redis:6379
+    depends_on:
+      - dev_redis
+    networks:
+      - development-network
+
   dev_vector_database:
     image: qdrant/qdrant:latest
     container_name: dev_vector_database_container
@@ -112,6 +136,7 @@ volumes:
   ollama_data:
   qdrant_storage:
   dev_kv_data:
+  dev_redis_data:
   dev_prometheus_data:
   dev_grafana_data:
   dev_stripe_config:
