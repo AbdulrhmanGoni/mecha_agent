@@ -3,7 +3,7 @@
 Last updated: **2026-12-04**
 Target branch: **`migration/cloudflare-workers`**
 Merged state: **`001a70b`** (`Merge review fixes and Redis KV phase into migration/cloudflare-workers`)
-Phase 3 state: **committed** on `migration/cloudflare-workers` (items A and B; see [Git state](#11-git-state)); not pushed.
+Phase 3 state: **committed** as `38c43a0` on `migration/cloudflare-workers` (items A and B); not pushed.
 Runtime status: **Deno and Cloudflare Workers are both runnable.** Production traffic has not been cut over, and no production Cloudflare resources have been provisioned yet.
 
 This document is the master handoff for the migration. It is written for an agent or engineer starting with a fresh context. Deeper implementation notes live in:
@@ -28,7 +28,7 @@ This document is the master handoff for the migration. It is written for an agen
 | Phase 4 — Tests + CI | **Not started** | Deno tests and CI/deploy workflows still need conversion to Vitest, Node, Docker Compose, and Wrangler. |
 | Phase 5 — Staging + cutover | **Not started** | Production Hyperdrive/Upstash/Worker provisioning, staging smoke tests, DNS cutover, monitoring, and Deno decommission remain. |
 
-The merge includes the Phase 1 review fixes and all Phase 2 work. Phase 3 items A and B are committed on top of it and nothing has been pushed; the exact commit is recorded in [Git state](#11-git-state).
+The merge includes the Phase 1 review fixes and all Phase 2 work. Phase 3 items A and B are committed on top of it as `38c43a0`, and nothing has been pushed.
 
 ---
 
@@ -191,7 +191,7 @@ Completed:
 
 ### 3.4 Phase 3 — async correctness (partial)
 
-Completed on top of the merge (details in [`PHASE3.md`](PHASE3.md)):
+Completed on top of the merge in `38c43a0` (details in [`PHASE3.md`](PHASE3.md)):
 
 - **Instruction batch cap (A).** `src/constant/instructions.ts` defines
   `maxInstructionsPerInsert = 20` and the shared error message.
@@ -571,10 +571,11 @@ Cutover is not a code-only step: the production Hyperdrive ID, Upstash credentia
 
 At the time of writing:
 
-- `migration/cloudflare-workers` — `001a70b` merge commit; parents `29c1b51` and `e95d902`; plus the Phase 3 commit for items A and B (see `git log --oneline -1`).
+- `migration/cloudflare-workers` — `001a70b` merge commit; parents `29c1b51` and `e95d902`; plus `38c43a0` (`feat: cap instruction inserts and add Node mail templating`) for Phase 3 items A and B.
 - `review/phase1-runtime-fixes` — `e95d902` (`feat: complete Workers review fixes and Redis KV phase`).
 - Before `MIGRATION.md` was added, the merged tree matched the review branch tree at `e95d902`.
-- None of the migration commits (`001a70b`, `e95d902`, or the Phase 3 commit) have been pushed to `origin`.
+- None of the migration commits (`001a70b`, `e95d902`, or `38c43a0`) have been pushed to `origin`.
+- The working tree is clean on `migration/cloudflare-workers` after `38c43a0`; the commit does not include the local env files (`.dev.vars`, `docker/.env.development`).
 - The Phase 3 commit contains the batch cap, Node mail bundler, runtime `CLIENT_URL`, tests, `PHASE3.md`, and this handoff update.
 - `MIGRATION.md`, `PHASE3.md`, `src/constant/instructions.ts`, and `tests/phase3/` are tracked in the Phase 3 commit.
 
