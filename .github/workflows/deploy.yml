@@ -20,11 +20,17 @@ jobs:
         with:
           deno-version: v2.x
 
-      - name: Prepare environment variables for HTML mails bundler
-        run: echo "CLIENT_URL=${{ vars.CLIENT_URL }}" >> .env
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
 
       - name: Bundle HTML mails templates
-        run: deno task bundle-html-mails-templates:prod
+        run: npm run bundle-html-mails-templates
 
       - name: Upload to Deno Deploy
         run: deno deploy --app mecha-agent --token "${{ secrets.DENO_DEPLOY_TOKEN }}" --prod

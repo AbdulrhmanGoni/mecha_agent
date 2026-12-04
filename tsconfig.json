@@ -24,7 +24,8 @@
     "types/subscriptions.d.ts",
     "types/chats.d.ts",
     "tests/phase1/**/*.ts",
-    "tests/phase2/**/*.ts"
+    "tests/phase2/**/*.ts",
+    "tests/phase3/**/*.ts"
   ],
   "exclude": [
     "node_modules",

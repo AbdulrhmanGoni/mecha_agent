@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { validator } from 'hono/validator';
 import schemaParser from "../../helpers/schemaParser.ts";
+import {
+    instructionBatchSizeErrorMessage,
+    maxInstructionsPerInsert,
+} from "../../constant/instructions.ts";
 
 const instructionInputSchema = z.object({
     prompt: z.string(),
@@ -8,6 +12,15 @@ const instructionInputSchema = z.object({
 }).strict()
 
 const insertInstructionsInputValidator = validator('json', (value, c) => {
+    // Reject oversized batches before schema parsing so the client gets a
+    // clear payload-too-large response instead of a generic validation error.
+    if (Array.isArray(value) && value.length > maxInstructionsPerInsert) {
+        return c.json(
+            { error: instructionBatchSizeErrorMessage(value.length) },
+            413,
+        );
+    }
+
     const insertInstructionsInputSchema = z
         .array(instructionInputSchema)
         .nonempty("Add at least one instruction to insert");

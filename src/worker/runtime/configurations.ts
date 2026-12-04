@@ -25,6 +25,7 @@ export async function bootstrapWorkerConfigurations(
             "MODEL_NAME",
             "EMBEDDING_MODEL_NAME",
             "SERVER_URL",
+            "CLIENT_URL",
             "QSTASH_URL",
             "QSTASH_TOKEN",
             "QSTASH_CURRENT_SIGNING_KEY",

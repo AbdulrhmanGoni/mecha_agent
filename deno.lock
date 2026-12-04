@@ -4,7 +4,6 @@
     "jsr:@denokv-gui-client/bridge-server@^8.1.0": "8.1.0",
     "jsr:@denorg/scrypt@4.4.4": "4.4.4",
     "jsr:@hono/hono@^4.11.9": "4.11.9",
-    "jsr:@minify-html/deno@~0.16.4": "0.16.4",
     "jsr:@rabbit-company/argon2id@*": "2.1.0",
     "jsr:@std/assert@*": "1.0.13",
     "jsr:@std/assert@0.222.1": "0.222.1",
@@ -50,7 +49,6 @@
     "npm:hono@4.11.7": "4.11.7",
     "npm:hono@4.11.9": "4.11.9",
     "npm:jose@^6.2.19": "6.2.19",
-    "npm:juice@^11.0.1": "11.0.1",
     "npm:node-mailjet@^6.0.11": "6.0.11",
     "npm:node-mailjet@^6.0.8": "6.0.11",
     "npm:nodemailer@*": "7.0.13",
@@ -90,9 +88,6 @@
     },
     "@hono/hono@4.11.9": {
       "integrity": "c82c6b846abc3c1879d921d8365287d77cdef8073019f509ff80bf53033bdcba"
-    },
-    "@minify-html/deno@0.16.4": {
-      "integrity": "8d4bb62fef045a3959f62b82dd41e26ee1b2cf45be47b90e1d18d21b8277e695"
     },
     "@rabbit-company/argon2id@2.1.0": {
       "integrity": "2c940d0b7abb05a705eb66e972946229d168a434113c3fb745093a135f7c811f"
@@ -2597,7 +2592,6 @@
     "dependencies": [
       "jsr:@denokv-gui-client/bridge-server@^8.1.0",
       "jsr:@hono/hono@^4.11.9",
-      "jsr:@minify-html/deno@~0.16.4",
       "jsr:@std/assert@1",
       "jsr:@std/encoding@^1.0.10",
       "jsr:@std/expect@*",
@@ -2609,7 +2603,6 @@
       "npm:@upstash/qstash@^2.7.3",
       "npm:dbmate@^2.28.0",
       "npm:jose@^6.2.19",
-      "npm:juice@^11.0.1",
       "npm:node-mailjet@^6.0.8",
       "npm:nodemailer@^7.0.4",
       "npm:ollama@~0.5.13",
@@ -2622,6 +2615,7 @@
         "npm:@cloudflare/workers-types@^5.20261201.1",
         "npm:@deno/kv@0.13",
         "npm:@google/genai@1.8.0",
+        "npm:@minify-html/node@~0.18.1",
         "npm:@qdrant/js-client-rest@1.12.0",
         "npm:@sentry/cloudflare@^11.23.0",
         "npm:@sentry/deno@^9.47.2",
@@ -2633,6 +2627,7 @@
         "npm:dbmate@^2.38.2",
         "npm:hono@4.11.9",
         "npm:jose@^6.2.19",
+        "npm:juice@^11.1.1",
         "npm:node-mailjet@^6.0.11",
         "npm:nodemailer@^7.0.13",
         "npm:ollama@0.5.13",

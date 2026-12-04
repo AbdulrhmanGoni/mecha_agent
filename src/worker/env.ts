@@ -20,6 +20,7 @@ export type WorkerEnv = {
   QSTASH_CURRENT_SIGNING_KEY?: string;
   QSTASH_NEXT_SIGNING_KEY?: string;
   SERVER_URL?: string;
+  CLIENT_URL?: string;
   OLLAMA_HOST?: string;
   MODEL_NAME?: string;
   EMBEDDING_MODEL_NAME?: string;

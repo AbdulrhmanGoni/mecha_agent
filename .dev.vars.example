@@ -12,6 +12,12 @@ JWT_SECRET_KEY=
 # Public origin used by QStash to call the Worker. QStash itself is optional
 # locally; background-task publishing is skipped when URL/token are unset.
 SERVER_URL=http://localhost:8787
+
+# Public web client origin substituted into outbound mail links at send time.
+# Required in production; when unset locally the template keeps its {APP_URL}
+# placeholder.
+CLIENT_URL=http://localhost:5173
+
 QSTASH_URL=
 QSTASH_TOKEN=
 QSTASH_CURRENT_SIGNING_KEY=

@@ -3,6 +3,10 @@ import { Schemas } from "qdrant";
 import { EmbeddingService } from "./EmbeddingService.ts";
 import embedInstructionFormat from "../helpers/embedInstructionFormat.ts";
 import { datasetsCollection } from "../constant/vectorDB.ts";
+import {
+    instructionBatchSizeErrorMessage,
+    maxInstructionsPerInsert,
+} from "../constant/instructions.ts";
 
 export class VectorDatabaseService {
     private readonly datasetsCollection = datasetsCollection;
@@ -15,6 +19,13 @@ export class VectorDatabaseService {
     async insert(
         { datasetId, instructions, userEmail }: { datasetId: string, userEmail: string, instructions: NewInstructionInput[] }
     ) {
+        // Defense in depth: the HTTP validator rejects oversized batches, but
+        // other callers (for example a future QStash offload) must not be able
+        // to embed an unbounded number of instructions in one request either.
+        if (instructions.length > maxInstructionsPerInsert) {
+            throw new RangeError(instructionBatchSizeErrorMessage(instructions.length));
+        }
+
         const points = new Array<Schemas["PointStruct"]>(instructions.length)
 
         for (let i = 0; i < instructions.length; i++) {

@@ -56,7 +56,12 @@ Then Install project's dependencies
 
 ```
 deno install
+npm install
 ```
+
+`deno install` installs the Deno runtime imports from `deno.json`;
+`npm install` installs the Node/Wrangler/Vitest toolchain from `package.json`.
+Both are required until the Deno runtime is decommissioned after cutover.
 
 Then you have to download the docker image of each component in this backend
 system which are:
