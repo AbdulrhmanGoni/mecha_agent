@@ -1,0 +1,36 @@
+# Local Worker bindings for the Vitest e2e suite (wrangler dev --env testing).
+# Only local placeholders belong here. Never put real credentials in this file.
+
+ENVIRONMENT=testing
+
+JWT_SECRET_KEY=any-random-JWT_SECRET_KEY
+SERVER_URL=http://127.0.0.1:8787
+CLIENT_URL=http://localhost:5173
+
+UPSTASH_REDIS_REST_URL=http://127.0.0.1:8078
+UPSTASH_REDIS_REST_TOKEN=testing-redis-token
+UPSTASH_TEST_REDIS_REST_URL=http://127.0.0.1:8078
+UPSTASH_TEST_REDIS_REST_TOKEN=testing-redis-token
+
+VECTOR_DB_HOST=127.0.0.1
+VECTOR_DB_PORT=10003
+VECTOR_DB_API_KEY=
+
+# The testing environment uses mock LLM/embedding clients; these values only
+# satisfy the shared environment schema.
+MODEL_NAME=qwen2.5:3b-instruct
+EMBEDDING_MODEL_NAME=all-minilm:l6-v2
+
+QSTASH_URL=
+QSTASH_TOKEN=
+QSTASH_CURRENT_SIGNING_KEY=
+QSTASH_NEXT_SIGNING_KEY=
+
+OBJECT_STORAGE_ACCESS_TOKEN=
+
+MAIL_SENDER_USER=
+MAIL_SENDER_PASS=
+MAIL_SENDER_KEY=
+
+SENTRY_DSN=
+METRICS_SCRAPPER_TOKEN=

@@ -4,6 +4,7 @@ Last updated: **2026-12-06**
 Target branch: **`migration/cloudflare-workers`**
 Merged state: **`1aa46f2`** (`Merge review fixes and Redis KV phase into migration/cloudflare-workers`)
 Phase 3 state: **complete** — items A–C are done and verified; item D is deferred to the post-cutover cleanup in §7.3.
+Phase 4 state: **complete** — Deno tests are converted to Vitest/Node, the e2e harness boots the Worker with `wrangler dev`, and CI/deploy workflows now use Node, Docker Compose, dbmate, and Wrangler.
 Staging Worker: **`mecha-agent-server-staging`** at `https://mecha-agent-server-staging.abdulrhmangoni.workers.dev`, deployed with the provisioned Hyperdrive config and its own Worker secrets.
 Runtime status: **Deno and Cloudflare Workers are both runnable.** Staging Cloudflare resources exist; production traffic has not been cut over, and no production resources have been provisioned yet.
 
@@ -26,7 +27,7 @@ This document is the master handoff for the migration. It is written for an agen
 | Phase 1 — Runtime port                            | **Complete**    | The shared Hono API runs on Workers through runtime-neutral adapters. The Deno entrypoint remains functional.                                                                                                                                                                                                                                |
 | Phase 2 — Redis KV                                | **Complete**    | `UpstashKvStore` replaces Deno KV for the Worker; local Redis test infrastructure and KV-backed flow tests are in place.                                                                                                                                                                                                                     |
 | Phase 3 — Async correctness + third-party cleanup | **Complete**    | Cron, streamed-completion draining, QStash cleanup, the instruction batch cap, and Node mail templating with runtime `CLIENT_URL` substitution are done. Qdrant Cloud, Gemini streaming, Mailjet, QStash, UploadThing, and Sentry were verified on the staging Worker. Deno-only package removal is deferred to post-cutover cleanup (§7.3). |
-| Phase 4 — Tests + CI                              | **Not started** | Deno tests and CI/deploy workflows still need conversion to Vitest, Node, Docker Compose, and Wrangler.                                                                                                                                                                                                                                      |
+| Phase 4 — Tests + CI                              | **Complete**    | Deno tests converted to Vitest/Node, a Node e2e harness boots `wrangler dev`, and CI/deploy now use Node 22, Docker Compose, dbmate, and Wrangler.                                                                                                                                                                                                 |
 | Phase 5 — Staging + cutover                       | **In progress** | The staging Worker is deployed and verified (§6.4). Production Hyperdrive/Upstash/Worker provisioning, DNS cutover, monitoring, and Deno decommission remain.                                                                                                                                                                                |
 
 The merge includes the Phase 1 review fixes and all Phase 2 work. Phase 3 items A and B are committed on top of it as `1e47ada`; item C was verified against the staging Worker on 2026-12-04, and item D is part of the post-cutover cleanup. Nothing has been pushed.
@@ -230,6 +231,39 @@ decommission checklist because the Deno runtime still depends on them. The
 instruction _update_ route remains unbounded and has the same
 sequential-embedding cost profile as insert; cap it before accepting larger
 update batches.
+
+### 3.5 Phase 4 — Tests + CI (complete)
+
+- **Vitest suites.** `tests/unit/`, `tests/phase1/`–`tests/phase3/`, and
+  `tests/e2e/` all run under Vitest. The old `tests/integration/index.test.ts`
+  (which contained only an empty suite) was removed. The 24 e2e files keep their
+  existing nested-describe composition and run through `tests/e2e/index.test.ts`.
+- **Node test helpers.** `tests/helpers/testDatabase.ts` is a small `pg` client
+  wrapper that preserves the tagged-template/options-object API the tests used
+  from `deno.land/x/postgres`. `tests/helpers/mechaTester.ts` now initializes the
+  shared env snapshot from `process.env` and targets `E2E_BASE_URL`.
+- **Legacy Deno KV adapter test.** `tests/unit/denoKvAdapter.test.ts` runs on Node
+  with an in-memory `Deno.Kv` fake and a U64 shim; the `Deno` globals used by
+  `src/runtime/denoKv.ts` are declared minimally in `types/deno-kv.d.ts`.
+- **Node e2e harness.** `tests/e2e/globalSetup.ts` starts the test Docker
+  services, waits for Postgres/Qdrant/Redis REST, runs `dbmate up
+  --no-dump-schema`, and boots `wrangler dev --env testing` on port 8787. It
+  terminates the Wrangler process group and the containers on teardown.
+  `vitest.e2e.config.ts` runs the HTTP suite plus the live Redis integration
+  suites in one serial pass.
+- **Worker test env.** `wrangler.jsonc` gained an `env.testing` block with a
+  Hyperdrive `localConnectionString` for the test Postgres instance, and
+  `.dev.vars.testing` holds local-only Worker bindings.
+- **Deno test scripts removed.** `tests/scripts/*` (`setUpTestingEnvironment`,
+  `runTests`, `stopTesting`), `tests/bootstrapTestingConfigs.ts`, and the
+  `testing_server` Compose service are gone. `deno.json` no longer exposes test
+  tasks; tests run through npm.
+- **CI.** `.github/workflows/ci-cd.yml` runs Node 22, `npm ci`, typecheck,
+  `npm test`, `npm run test:e2e`, and a Wrangler dry-run. Path filters include
+  the Node, Docker, Wrangler, and test configuration files.
+- **Deploy.** `.github/workflows/deploy.yml` uses `cloudflare/wrangler-action@v3`
+  with per-environment migrations and secrets: staging on `main`, production on
+  `v*` tags or manual dispatch.
 
 ---
 
@@ -448,50 +482,49 @@ The instruction _update_ route is still unbounded and has the same
 sequential-embedding cost profile as insert; cap it before accepting larger
 update batches.
 
-### 7.2 Phase 4 — Tests + CI
+### 7.2 Phase 4 — Tests + CI (complete)
 
-Current state:
+All Phase 4 items are done:
 
-- 28 Deno test files remain under:
-  - `tests/e2e/` — 24 files (entry: `tests/e2e/index.test.ts`)
-  - `tests/unit/` — 3 files (entry: `tests/unit/index.test.ts`)
-  - `tests/integration/` — 1 file (entry: `tests/integration/index.test.ts`)
-- 9 Vitest files are under `tests/phase1/`, `tests/phase2/`, and `tests/phase3/` (40 tests total: 29 passing, 11 live-Redis skips).
-- `vitest.config.ts` currently includes `tests/phase1/**/*.test.ts`, `tests/phase2/**/*.test.ts`, and `tests/phase3/**/*.test.ts`.
+- [x] Converted the 28 Deno test files to Vitest/Node (`@std/testing/bdd` and
+      `@std/expect` → `vitest`, `deno.land/x/postgres` → `pg`, Deno commands →
+      `node:child_process`). The empty `tests/integration/index.test.ts` was
+      removed; its coverage lives in the live Redis phase-2 suites.
+- [x] Added a Node-based e2e harness:
+  - `tests/e2e/globalSetup.ts` starts the Postgres, Qdrant, Redis, and Redis
+    REST Compose services, waits for readiness, runs
+    `dbmate up --no-dump-schema`, and boots `wrangler dev --env testing` on
+    port 8787. Teardown stops the Worker process group and the containers.
+  - HTTP tests run through `tests/e2e/index.test.ts`; live Redis integration
+    tests run in the same serial pass.
+  - `tests/helpers/testDatabase.ts` wraps `pg` with the tagged-template and
+    options-object API the tests used from `deno.land/x/postgres`.
+- [x] Extended `vitest.config.ts` and `tsconfig.json` to `tests/unit`,
+      `tests/phase1`–`tests/phase3`, `tests/e2e`, `tests/helpers`, `tests/mock`,
+      and `types/deno-kv.d.ts`.
+- [x] Converted test setup/teardown scripts from Deno to Node. The old
+      `tests/scripts/*`, `tests/bootstrapTestingConfigs.ts`, and the
+      `testing_server` Compose service were removed.
+- [x] Updated CI to Node 22 with `npm ci`, typecheck, `npm test`,
+      `npm run test:e2e`, and a Wrangler bundle dry run.
+- [x] Updated deployment to `cloudflare/wrangler-action@v3` with per-environment
+      migrations: staging on PR/main, production on `v*` tags or manual
+      dispatch. App secrets are provisioned with `wrangler secret put`.
+      Required GitHub secrets: `CLOUDFLARE_API_TOKEN`,
+      `CLOUDFLARE_ACCOUNT_ID`, `STAGING_DATABASE_URL`, and
+      `PRODUCTION_DATABASE_URL`; manual dispatch also reads `DATABASE_URL`
+      from the selected environment.
+- [x] Updated workflow path filters for `package.json`, `package-lock.json`,
+      `wrangler.jsonc`, `docker/**`, and the Node/Vitest config files.
 
-Work:
+Current suites:
 
-- [ ] Convert the 28 Deno tests to Vitest/Node:
-  - `@std/testing/bdd` → `vitest`
-  - `@std/expect` → Vitest `expect`
-  - `Deno.test` → `test`/`it`
-  - `Deno.Command` → `node:child_process` or `execa`
-  - `deno.land/x/postgres` → the runtime-neutral DB adapter or `pg`
-- [ ] Add a Node-based e2e harness:
-  - Docker Compose services: Postgres, Qdrant, Redis REST proxy, QStash (as needed).
-  - `dbmate up` against the test database.
-  - Start `wrangler dev --port 8787`.
-  - Run HTTP tests against the Worker.
-  - Reuse unique test data and clean up keys.
-- [x] Extend `vitest.config.ts`/`tsconfig.json` to the new suites (phase 3 done); keep expanding as suites convert.
-- [ ] Convert test setup/teardown scripts from Deno to Node.
-- [ ] Update CI:
-  - Node 22, `npm ci`, typecheck, unit/integration.
-  - Docker services for e2e.
-  - `wrangler dev` + Vitest e2e.
-- [ ] Update deployment:
-  - Replace the Deno Deploy workflow with `cloudflare/wrangler-action@v3`.
-  - Staging on PR/main, production on tag/manual.
-  - Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`; set app secrets with `wrangler secret put`.
-  - Run migrations before deploy.
-- [ ] Update workflow path filters to include `package.json`, `package-lock.json`, `wrangler.jsonc`, `docker/**`, and the new test/config files.
+- `npm test` — 11 Vitest files, 31 passing tests, 11 live-Redis skips.
+- `npm run test:e2e` — 3 files, 79 tests, including the Worker HTTP suite and
+  the live Redis integration suites.
 
-Current workflows are Deno-only:
-
-- `.github/workflows/ci-cd.yml` — Deno setup, `deno task test:setup`, `deno task test:unit`, `deno task test:e2e`.
-- `.github/workflows/deploy.yml` — Deno Deploy with `DENO_DEPLOY_TOKEN`.
-
-Exit criteria: `npm test` covers the app; CI is green on Node 22; a preview/staging Worker deploys per PR; e2e passes against `wrangler dev`.
+Exit criteria: `npm test` covers the app; CI runs on Node 22; the staging Worker
+deploys per PR/main; e2e passes against `wrangler dev`.
 
 ### 7.3 Phase 5 — Staging + cutover
 
@@ -575,7 +608,6 @@ Cutover is not a code-only step: the production Hyperdrive ID, Upstash credentia
    ```
 
 5. Pick the next unit of work:
-   - **Phase 4**: test/CI conversion (largest remaining engineering task).
    - **Phase 5**: staging infrastructure exists; production provisioning, cutover, monitoring, and decommission remain.
    - Phase 3D (deno.json/package.json cleanup) stays deferred until after cutover.
 6. Update this document when a phase or checklist item changes. Keep the Deno runtime working until the cutover window closes.

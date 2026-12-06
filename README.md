@@ -167,58 +167,42 @@ deno task stop:dev # Stops and deletes all running containers of the backend sys
 
 #### Tests :test_tube:
 
-All tests are written in Behavior-Driven Development (BDD) style using
-`@std/testing/bdd` module form the
-[standard library of Deno](https://docs.deno.com/runtime/fundamentals/standard_library/).
+Tests run on Node 22 with [Vitest](https://vitest.dev/). The suites live under
+`tests/unit`, `tests/phase1`–`tests/phase3`, and `tests/e2e`.
 
-> [!IMPORTANT]
-> Before you run any integration or end-to-end tests, You have to build the
-> image of testing environment and get it up and running to be able to run the
-> tests because i made the tests run in an isolated testing environment inside a
-> docker container instead of running directly on the host machine.
+Install the Node dependencies first:
 
-To Build the testing image run this command
-
-```
-deno task build:test
+```sh
+npm install
 ```
 
-Then you have to get the backend system up running in testing environment by
-running run this command
+Run the fast unit and phase suites (no Docker required):
 
+```sh
+npm test
 ```
-deno task test:setup
+
+Run the end-to-end suite against a local `wrangler dev` Worker:
+
+```sh
+npm run test:e2e
 ```
 
-Now each component of the backend system should be up running inside a testing
-docker container on your machine, You can then run the differet types of tests
-as the following: :point_down:
+The e2e command loads `docker/.env.testing`, starts the Postgres, Qdrant, Redis,
+and Redis REST containers from `docker/docker-compose-test.yml`, applies the
+`dbmate` migrations, boots the Worker with `wrangler dev --env testing`, and then
+runs the HTTP tests plus the live Redis integration suites. It tears the Worker
+and containers down when the run finishes.
 
-- To run the integration tests
+Useful switches:
 
-  ```
-  deno task test:integration
-  ```
+- `E2E_KEEP_SERVICES=true npm run test:e2e` keeps the test containers running
+  for debugging.
+- `E2E_SKIP_SERVICES=true npm run test:e2e` skips container startup when the
+  services are already running.
 
-- To run the end to end tests
+The Worker bindings used by the suite are committed in `.dev.vars.testing` and
+contain local-only placeholders. Never put real credentials in that file.
 
-  ```
-  deno task test:e2e
-  ```
-
-- To run the unit tests
-
-  ```
-  deno task test:unit
-  ```
-
-> [!NOTE]
-> If you want to run only unit tests, There is no need to run
-> `deno task test:setup` command to set up the whole backend system in docker
-> containers, You can directly run `deno task test:unit` whenever you want
-> because i made unit tests run directly on the host machine (your machine).
-
-> [!IMPORTANT]
-> If you changed something outside `/src` and `/tests` directories, you may need
-> to re-build the testing image and re-run the testing container to see the
-> effect of your changes on the tests.
+`npm test` intentionally stays fast: the live Redis tests are skipped there and
+only run as part of `npm run test:e2e`.

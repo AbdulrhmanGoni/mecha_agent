@@ -1,7 +1,7 @@
-import { Client as PostgresClient } from "deno.land/x/postgres";
+import type { TestDatabase } from "./testDatabase.ts";
 import { testingUserCredentials } from "../mock/data/mockUsers.ts";
 
-export default async function createTestingDataset(db: PostgresClient) {
+export default async function createTestingDataset(db: TestDatabase) {
     const newDataset = {
         title: "New Dataset",
         description: "New Dataset description",

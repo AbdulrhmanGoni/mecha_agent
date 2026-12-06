@@ -1,22 +1,53 @@
 name: CI/CD
+
 on:
   workflow_dispatch:
   pull_request:
     paths:
       - "src/**"
+      - "types/**"
       - "html-mails-templates/**"
-      - "scripts/bundleHtmlMailsTemplates.ts"
-      - "deno.*"
-      - "db/**"
+      - "scripts/**"
       - "tests/**"
+      - "db/**"
+      - "docker/**"
+      - ".dev.vars.example"
+      - ".dev.vars.testing"
+      - "deno.json"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
+      - "vitest.config.ts"
+      - "vitest.e2e.config.ts"
+      - "wrangler.jsonc"
+      - ".github/workflows/**"
   push:
+    branches:
+      - main
+    tags:
+      - "v*"
     paths:
       - "src/**"
+      - "types/**"
       - "html-mails-templates/**"
-      - "scripts/bundleHtmlMailsTemplates.ts"
-      - "deno.*"
-      - "db/**"
+      - "scripts/**"
       - "tests/**"
+      - "db/**"
+      - "docker/**"
+      - ".dev.vars.example"
+      - ".dev.vars.testing"
+      - "deno.json"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
+      - "vitest.config.ts"
+      - "vitest.e2e.config.ts"
+      - "wrangler.jsonc"
+      - ".github/workflows/**"
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   tests:
@@ -27,30 +58,61 @@ jobs:
       - name: Clone repository
         uses: actions/checkout@v4
 
-      - name: Install Deno
-        uses: denoland/setup-deno@v2
+      - name: Install Node.js
+        uses: actions/setup-node@v4
         with:
-          deno-version: v2.x
+          node-version: 22
+          cache: npm
 
-      - name: Install the database migration tool (dbmate)
-        run: deno add npm:dbmate
+      - name: Install dependencies
+        run: npm ci
 
-      - name: Set up testing environment
-        run: deno task test:setup
+      - name: Typecheck
+        run: npm run typecheck
 
-      - name: Set run unit tests
-        run: deno task test:unit
+      - name: Unit and phase tests
+        run: npm test
 
-      - name: Set run end-to-end tests
-        run: deno task test:e2e
+      - name: End-to-end and live Redis tests
+        run: npm run test:e2e
 
-  call-deploy:
-    name: Call Deploy Workflow
-    if: github.ref == 'refs/heads/main'
+      - name: Worker bundle dry run
+        run: npm run deploy:dry-run
+
+  deploy-staging-preview:
+    name: Deploy staging preview
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     needs: tests
     uses: ./.github/workflows/deploy.yml
-    permissions:
-      id-token: write
-      contents: read
+    with:
+      environment: staging
     secrets:
-      DENO_DEPLOY_TOKEN: ${{ secrets.DENO_DEPLOY_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+
+  deploy-staging:
+    name: Deploy staging
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: tests
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: staging
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+
+  deploy-production:
+    name: Deploy production
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: tests
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: production
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}

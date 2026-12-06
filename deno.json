@@ -11,12 +11,6 @@
     "migration:prod": "deno --allow-env --allow-run dbmate --url \"$DB_URL\" up",
     "bundle-html-mails-templates:dev": "npm run bundle-html-mails-templates",
     "bundle-html-mails-templates:prod": "npm run bundle-html-mails-templates",
-    "test:setup": "deno run --allow-run -E -R --env-file=docker/.env.testing tests/scripts/setUpTestingEnvironment.ts",
-    "stop:test": "deno run --allow-run tests/scripts/stopTesting.ts",
-    "test:unit": "deno test --unstable-kv tests/unit/index.test.ts",
-    "test:integration": "deno run --allow-run tests/scripts/runTests.ts integration",
-    "test:e2e": "deno run --allow-run tests/scripts/runTests.ts e2e",
-    "build:test": "docker compose -f docker/docker-compose-test.yml build testing_server",
     "build:dev": "docker compose -f docker/docker-compose-dev.yml build dev_server",
     "pull-models:dev": "deno run --allow-run -E --env-file=docker/.env.development scripts/pullModels.ts"
   },
@@ -28,10 +22,7 @@
     "node-mailjet": "npm:node-mailjet@^6.0.8",
     "nodemailer": "npm:nodemailer@^7.0.4",
     "sentry": "npm:@sentry/deno@^9.29.0",
-    "@std/assert": "jsr:@std/assert@1",
     "deno.land/x/postgres": "https://deno.land/x/postgres@v0.19.3/mod.ts",
-    "@std/testing/bdd": "jsr:@std/testing/bdd",
-    "@std/expect": "jsr:@std/expect",
     "hono": "jsr:@hono/hono@^4.11.9",
     "qdrant": "npm:@qdrant/js-client-rest",
     "ollama": "npm:ollama@^0.5.13",
@@ -49,7 +40,6 @@
       "./types/instructions.d.ts",
       "./types/apiKeys.d.ts",
       "./types/agents.d.ts",
-      "./types/tests.d.ts",
       "./types/subscriptions.d.ts",
       "./types/chats.d.ts"
     ]

@@ -1,4 +1,5 @@
-import { describe } from "@std/testing/bdd";
+import { describe } from "vitest";
+import type { TestDatabase } from "../../helpers/testDatabase.ts";
 import createAgentTests from "./createAgent.test.ts";
 import getAllAgentsTests from "./getAllAgents.test.ts";
 import updateAgentTests from "./updateAgent.test.ts";
@@ -6,30 +7,18 @@ import deleteAgentTests from "./deleteAgent.test.ts";
 import associatingAgentWithDataset from "./associatingAgentWithDataset.test.ts";
 import publishingAgent from "./publishingAgent.test.ts";
 
-export default function agentsRouteTests(app: TestingAppConfigs) {
+export default function agentsRouteTests({ db }: { db: TestDatabase }) {
     describe("Testing agents API route", () => {
-        createAgentTests({
-            db: app.configurations.databaseClient,
-        });
+        createAgentTests({ db });
 
-        getAllAgentsTests({
-            db: app.configurations.databaseClient
-        });
+        getAllAgentsTests({ db });
 
-        updateAgentTests({
-            db: app.configurations.databaseClient,
-        });
+        updateAgentTests({ db });
 
-        deleteAgentTests({
-            db: app.configurations.databaseClient
-        });
+        deleteAgentTests({ db });
 
-        associatingAgentWithDataset({
-            db: app.configurations.databaseClient,
-        });
+        associatingAgentWithDataset({ db });
 
-        publishingAgent({
-            db: app.configurations.databaseClient,
-        })
+        publishingAgent({ db })
     })
 };

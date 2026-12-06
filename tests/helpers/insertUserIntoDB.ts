@@ -1,7 +1,7 @@
-import { Client as PostgresClient } from "deno.land/x/postgres";
+import type { TestDatabase } from "./testDatabase.ts";
 import { PasswordHasher } from "../../src/helpers/passwordHasher.ts";
 
-export default async function insertUserIntoDB({ db, user }: { db: PostgresClient, user: SignUpUserInput }) {
+export default async function insertUserIntoDB({ db, user }: { db: TestDatabase, user: SignUpUserInput }) {
     const hashedPassword = await PasswordHasher.hash(user.password);
 
     return db.queryObject({

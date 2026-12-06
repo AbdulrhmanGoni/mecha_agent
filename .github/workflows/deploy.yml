@@ -1,24 +1,41 @@
 name: Deploy
+
 on:
-  workflow_dispatch:
   workflow_call:
-    secrets:
-      DENO_DEPLOY_TOKEN:
+    inputs:
+      environment:
+        description: "Target environment"
         required: true
+        type: string
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: true
+      CLOUDFLARE_ACCOUNT_ID:
+        required: true
+      DATABASE_URL:
+        required: true
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment"
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
 
 jobs:
   deploy:
-    name: Deploy
+    name: Deploy ${{ inputs.environment }}
     runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
 
     steps:
       - name: Clone repository
         uses: actions/checkout@v4
-
-      - name: Install Deno
-        uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.x
 
       - name: Install Node.js
         uses: actions/setup-node@v4
@@ -32,5 +49,26 @@ jobs:
       - name: Bundle HTML mails templates
         run: npm run bundle-html-mails-templates
 
-      - name: Upload to Deno Deploy
-        run: deno deploy --app mecha-agent --token "${{ secrets.DENO_DEPLOY_TOKEN }}" --prod
+      - name: Run database migrations
+        run: npx dbmate --url "$DATABASE_URL" --no-dump-schema up
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+      - name: Resolve Worker deploy command
+        id: target
+        run: |
+          if [ "${{ inputs.environment }}" = "production" ]; then
+            echo "command=deploy --env=" >> "$GITHUB_OUTPUT"
+          else
+            echo "command=deploy --env ${{ inputs.environment }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Worker secrets are provisioned once per environment with
+      # `npx wrangler secret put <NAME> --env <environment>`.
+      # Deployments only upload code and the non-secret vars from wrangler.jsonc.
+      - name: Deploy Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: ${{ steps.target.outputs.command }}

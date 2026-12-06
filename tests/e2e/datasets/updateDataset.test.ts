@@ -1,13 +1,13 @@
-import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
-import { expect } from "@std/expect";
+import { afterAll, beforeAll, describe, it } from "vitest";
+import { expect } from "vitest";
 import { MechaTester } from "../../helpers/mechaTester.ts";
-import { Client as PostgresClient } from "deno.land/x/postgres";
+import type { TestDatabase } from "../../helpers/testDatabase.ts";
 import { testingUserCredentials } from "../../mock/data/mockUsers.ts";
 import datasetsResponsesMessages from "../../../src/constant/response-messages/datasetsResponsesMessages.ts";
 import createTestingDataset from "../../helpers/createTestingDataset.ts";
 import insertUserIntoDB from "../../helpers/insertUserIntoDB.ts";
 
-export default function updateDatasetTests({ db }: { db: PostgresClient }) {
+export default function updateDatasetTests({ db }: { db: TestDatabase }) {
     const endpoint = "/api/datasets/:datasetId";
 
     describe(`Testing 'PATCH ${endpoint}' endpoint`, () => {

@@ -1,22 +1,29 @@
-import { describe } from "@std/testing/bdd";
-import bootstrapTestingConfigs from "../bootstrapTestingConfigs.ts";
+import { afterAll, beforeAll, describe } from "vitest";
+import { createTestDatabase } from "../helpers/testDatabase.ts";
 import authRouteTests from "./auth/index.test.ts";
 import usersRouteTests from "./users/index.test.ts";
 import agentsRouteTests from "./agents/index.test.ts";
 import apiKeysRouteTests from "./apiKeys/index.test.ts";
 import datasetsRouteTests from "./datasets/index.test.ts";
 
-const app = await bootstrapTestingConfigs()
+const db = createTestDatabase();
 
-describe("Ene to end (e2e) tests", () => {
-    authRouteTests(app);
+beforeAll(async () => {
+    await db.connect();
+});
 
-    usersRouteTests(app);
+afterAll(async () => {
+    await db.end();
+});
 
-    agentsRouteTests(app);
+describe("End to end (e2e) tests", () => {
+    authRouteTests({ db });
 
-    apiKeysRouteTests(app);
+    usersRouteTests({ db });
 
-    datasetsRouteTests(app);
+    agentsRouteTests({ db });
 
-})
+    apiKeysRouteTests({ db });
+
+    datasetsRouteTests({ db });
+});

@@ -1,14 +1,11 @@
-import { it } from "@std/testing/bdd";
+import { describe, expect, it } from "vitest";
 import chatResponseHandler from "../../src/helpers/chatResponseHandler.ts";
-import { expect } from "@std/expect";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-export default function chatResponseHandler_test() {
+describe("chatResponseHandler", () => {
     it("Should read the readable stream and then fire `onResponseComplete` callback with the full text response", async () => {
-        expect.assertions(2);
-
         const mockResponseAsStream = 'This is a mock response to test chatResponseHandler helper function';
 
         const mockStream = new ReadableStream({
@@ -21,9 +18,14 @@ export default function chatResponseHandler_test() {
             },
         })
 
+        let completedResponse = ""
+        let completion: Promise<void> | undefined;
         const resultStream = chatResponseHandler<Uint8Array>({
             onResponseComplete(responseText) {
-                expect(responseText).toBe(mockResponseAsStream)
+                completedResponse = responseText
+            },
+            onStreamCompletion(promise) {
+                completion = promise
             },
             extractChunkData(chunk) {
                 return decoder.decode(chunk)
@@ -36,6 +38,9 @@ export default function chatResponseHandler_test() {
             responseText += decoder.decode(chunk)
         }
 
+        await completion;
+
         expect(responseText).toBe(mockResponseAsStream);
+        expect(completedResponse).toBe(mockResponseAsStream);
     });
-};
+});

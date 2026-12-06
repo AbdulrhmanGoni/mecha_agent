@@ -5,11 +5,7 @@
     "jsr:@denorg/scrypt@4.4.4": "4.4.4",
     "jsr:@hono/hono@^4.11.9": "4.11.9",
     "jsr:@rabbit-company/argon2id@*": "2.1.0",
-    "jsr:@std/assert@*": "1.0.13",
     "jsr:@std/assert@0.222.1": "0.222.1",
-    "jsr:@std/assert@1": "1.0.13",
-    "jsr:@std/assert@^1.0.10": "1.0.13",
-    "jsr:@std/assert@^1.0.8": "1.0.13",
     "jsr:@std/assert@~0.222.1": "0.222.1",
     "jsr:@std/async@*": "1.0.8",
     "jsr:@std/crypto@0.222.1": "0.222.1",
@@ -17,11 +13,7 @@
     "jsr:@std/encoding@0.222.1": "0.222.1",
     "jsr:@std/encoding@^1.0.10": "1.0.10",
     "jsr:@std/encoding@~0.222.1": "0.222.1",
-    "jsr:@std/expect@*": "1.0.8",
     "jsr:@std/fmt@~0.222.1": "0.222.1",
-    "jsr:@std/internal@^1.0.5": "1.0.8",
-    "jsr:@std/internal@^1.0.6": "1.0.8",
-    "jsr:@std/testing@*": "1.0.9",
     "jsr:@stdext/crypto@*": "0.1.0",
     "npm:@cloudflare/workers-types@^5.20261201.1": "5.20261201.1",
     "npm:@deno/kv@0.13": "0.13.0",
@@ -98,30 +90,6 @@
         "jsr:@std/fmt"
       ]
     },
-    "@std/assert@1.0.7": {
-      "integrity": "64ce9fac879e0b9f3042a89b3c3f8ccfc9c984391af19e2087513a79d73e28c3",
-      "dependencies": [
-        "jsr:@std/internal@^1.0.5"
-      ]
-    },
-    "@std/assert@1.0.8": {
-      "integrity": "ebe0bd7eb488ee39686f77003992f389a06c3da1bbd8022184804852b2fa641b",
-      "dependencies": [
-        "jsr:@std/internal@^1.0.5"
-      ]
-    },
-    "@std/assert@1.0.11": {
-      "integrity": "2461ef3c368fe88bc60e186e7744a93112f16fd110022e113a0849e94d1c83c1",
-      "dependencies": [
-        "jsr:@std/internal@^1.0.5"
-      ]
-    },
-    "@std/assert@1.0.13": {
-      "integrity": "ae0d31e41919b12c656c742b22522c32fb26ed0cba32975cb0de2a273cb68b29",
-      "dependencies": [
-        "jsr:@std/internal@^1.0.6"
-      ]
-    },
     "@std/async@1.0.8": {
       "integrity": "c057c5211a0f1d12e7dcd111ab430091301b8d64b4250052a79d277383bc3ba7"
     },
@@ -141,19 +109,6 @@
     "@std/encoding@1.0.10": {
       "integrity": "8783c6384a2d13abd5e9e87a7ae0520a30e9f56aeeaa3bdf910a3eaaf5c811a1"
     },
-    "@std/expect@1.0.8": {
-      "integrity": "27e40d8f3aefb372fc6a703fb0b69e34560e72a2f78705178babdffa00119a5f",
-      "dependencies": [
-        "jsr:@std/assert@^1.0.8",
-        "jsr:@std/internal@^1.0.5"
-      ]
-    },
-    "@std/expect@1.0.13": {
-      "integrity": "d8e236c7089cd9fcf5e6032f27dadc3db6349d0aee48c15bc71d717bca5baa42",
-      "dependencies": [
-        "jsr:@std/internal@^1.0.5"
-      ]
-    },
     "@std/fmt@0.222.1": {
       "integrity": "ec3382f9b0261c1ab1a5c804aa355d816515fa984cdd827ed32edfb187c0a722"
     },
@@ -163,18 +118,8 @@
     "@std/internal@1.0.5": {
       "integrity": "54a546004f769c1ac9e025abd15a76b6671ddc9687e2313b67376125650dc7ba"
     },
-    "@std/internal@1.0.8": {
-      "integrity": "fc66e846d8d38a47cffd274d80d2ca3f0de71040f855783724bb6b87f60891f5"
-    },
     "@std/path@1.0.8": {
       "integrity": "548fa456bb6a04d3c1a1e7477986b6cffbce95102d0bb447c67c4ee70e0364be"
-    },
-    "@std/testing@1.0.9": {
-      "integrity": "9bdd4ac07cb13e7594ac30e90f6ceef7254ac83a9aeaa089be0008f33aab5cd4",
-      "dependencies": [
-        "jsr:@std/assert@^1.0.10",
-        "jsr:@std/internal@^1.0.5"
-      ]
     },
     "@stdext/crypto@0.1.0": {
       "integrity": "05dc9e754c2529574d8bf98bd40c7dc468a02dcb2fa5e8644fff6813ceab66a4"
@@ -2592,10 +2537,7 @@
     "dependencies": [
       "jsr:@denokv-gui-client/bridge-server@^8.1.0",
       "jsr:@hono/hono@^4.11.9",
-      "jsr:@std/assert@1",
       "jsr:@std/encoding@^1.0.10",
-      "jsr:@std/expect@*",
-      "jsr:@std/testing@*",
       "npm:@google/genai@*",
       "npm:@qdrant/js-client-rest@*",
       "npm:@sentry/deno@^9.29.0",

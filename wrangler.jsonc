@@ -49,6 +49,23 @@
       "observability": {
         "enabled": true
       }
+    },
+    "testing": {
+      "name": "mecha-agent-server-testing",
+      "vars": {
+        "ENVIRONMENT": "testing",
+        "SERVER_URL": "http://127.0.0.1:8787"
+      },
+      "hyperdrive": [
+        {
+          "binding": "HYPERDRIVE",
+          "id": "cec966d3680d4cbe8c664903416f6c7a",
+          "localConnectionString": "postgres://testing-username:testing-password@127.0.0.1:10002/testing_mecha_agent?sslmode=disable"
+        }
+      ],
+      "observability": {
+        "enabled": false
+      }
     }
   }
 }
