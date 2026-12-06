@@ -1,11 +1,15 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "mecha-agent",
+  "name": "mecha-agent-server",
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-03",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "triggers": {
-    "crons": ["0 0 * * *"]
+    "crons": [
+      "0 0 * * *"
+    ]
   },
   "observability": {
     "enabled": true
@@ -16,8 +20,35 @@
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
-      "id": "00000000000000000000000000000000",
+      "id": "cec966d3680d4cbe8c664903416f6c7a",
       "localConnectionString": "postgres://localdev:localdev-pass@localhost:5432/mecha_agent"
     }
-  ]
+  ],
+  "env": {
+    "staging": {
+      "name": "mecha-agent-server-staging",
+      "vars": {
+        "ENVIRONMENT": "production",
+        "SERVER_URL": "https://mecha-agent-server-staging.abdulrhmangoni.workers.dev",
+        "CLIENT_URL": "https://mecha-agent-staging.abdulrhmangoni.workers.dev",
+        "MODEL_NAME": "gemma-4-31b-it",
+        "EMBEDDING_MODEL_NAME": "gemini-embedding-2"
+      },
+      "hyperdrive": [
+        {
+          "binding": "HYPERDRIVE",
+          "id": "7f7656f4a8a645188fb6fc50979535c2",
+          "localConnectionString": "postgres://localdev:localdev-pass@localhost:5432/mecha_agent"
+        }
+      ],
+      "triggers": {
+        "crons": [
+          "0 0 * * *"
+        ]
+      },
+      "observability": {
+        "enabled": true
+      }
+    }
+  }
 }

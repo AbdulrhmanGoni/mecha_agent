@@ -1,8 +1,10 @@
 # Phase 3 — Async correctness + third-party cleanup
 
 Phase 3 hardens request paths that can exceed Worker CPU/time limits and removes
-Deno-only tooling from the mail-template build. Two of the four items are
-implemented; live third-party verification and Deno-only package removal remain.
+Deno-only tooling from the mail-template build. All items are complete: the batch
+cap and Node mail templating are implemented, Qdrant Cloud, Gemini streaming,
+Mailjet, QStash, UploadThing, and Sentry were verified on the staging Worker, and
+Deno-only package removal is deferred until after cutover.
 
 ## Instruction batch cap
 
@@ -60,6 +62,24 @@ implemented; live third-party verification and Deno-only package removal remain.
   OTP substitution work, trailing slashes are normalized, and an unset
   `CLIENT_URL` leaves the placeholder.
 
+## Staging verification (2026-12-04)
+
+Verified by the operator against the deployed Worker
+`mecha-agent-server-staging` (`https://mecha-agent-server-staging.abdulrhmangoni.workers.dev`)
+after setting the staging secrets and migrating the staging database:
+
+- Qdrant Cloud over TLS (host, port, API key).
+- Gemini streaming through the chat route.
+- Mailjet HTTP delivery of the OTP mail, with `CLIENT_URL` substituted.
+- QStash publishing and signature verification on `POST /api/background-tasks`.
+- UploadThing deletes.
+- Sentry error reporting.
+
+The pass also fixed the sign-up guard in `AuthController`: it checked the
+`authResponsesMessages.notVerifiedEmail` constant instead of the service result,
+so an existing unverified account always took that branch. It now checks
+`result.notVerifiedEmail`. Stripe was not exercised because it is disabled.
+
 ## Validation
 
 Current results (2026-12-04):
@@ -75,14 +95,26 @@ Current results (2026-12-04):
 | `git diff --check` | Passed |
 | Both Compose config checks | Passed |
 
-The clean `npm ci` baseline at `001a70b` is 3,230.50 KiB / 588.06 KiB gzip, so
+The clean `npm ci` baseline at `1aa46f2` is 3,230.50 KiB / 588.06 KiB gzip, so
 the Phase 3 code adds roughly 1 KiB.
 
-## Remaining
+Staging (same day), against `mecha-agent-server-staging`:
 
-- **C. Live third-party verification.** Still needs a deployed Worker and real
-  credentials: Qdrant Cloud, UploadThing deletes, Gemini streaming, Mailjet
-  HTTP, QStash signatures/retries, and Stripe if re-enabled.
+| Check | Result |
+| --- | --- |
+| Qdrant Cloud (TLS) | Passed |
+| Gemini streaming | Passed |
+| Mailjet HTTP (OTP) | Passed |
+| QStash publish + signatures | Passed |
+| UploadThing deletes | Passed |
+| Sentry | Passed |
+
+## Deferred
+
 - **D. Remove Deno-only packages.** Deferred until after cutover; the Deno
   runtime still uses `nodemailer`, `node-mailjet`, `@sentry/deno`,
-  `@denokv-gui-client/bridge-server`, and deno.land/x/postgres.
+  `@denokv-gui-client/bridge-server`, and deno.land/x/postgres. Tracked in the
+  Phase 5 decommission checklist in [`MIGRATION.md`](MIGRATION.md).
+- **Instruction *update* route cap.** Updates are still unbounded and re-embed
+  every instruction; apply the same 20-item cap before accepting larger update
+  batches.

@@ -1,10 +1,11 @@
 # Mecha Agent — Cloudflare Workers Migration Handoff
 
-Last updated: **2026-12-04**
+Last updated: **2026-12-06**
 Target branch: **`migration/cloudflare-workers`**
-Merged state: **`001a70b`** (`Merge review fixes and Redis KV phase into migration/cloudflare-workers`)
-Phase 3 state: **committed** as `38c43a0` on `migration/cloudflare-workers` (items A and B); not pushed.
-Runtime status: **Deno and Cloudflare Workers are both runnable.** Production traffic has not been cut over, and no production Cloudflare resources have been provisioned yet.
+Merged state: **`1aa46f2`** (`Merge review fixes and Redis KV phase into migration/cloudflare-workers`)
+Phase 3 state: **complete** — items A–C are done and verified; item D is deferred to the post-cutover cleanup in §7.3.
+Staging Worker: **`mecha-agent-server-staging`** at `https://mecha-agent-server-staging.abdulrhmangoni.workers.dev`, deployed with the provisioned Hyperdrive config and its own Worker secrets.
+Runtime status: **Deno and Cloudflare Workers are both runnable.** Staging Cloudflare resources exist; production traffic has not been cut over, and no production resources have been provisioned yet.
 
 This document is the master handoff for the migration. It is written for an agent or engineer starting with a fresh context. Deeper implementation notes live in:
 
@@ -19,16 +20,16 @@ This document is the master handoff for the migration. It is written for an agen
 
 ## 1. Status at a glance
 
-| Phase | Status | Summary |
-| --- | --- | --- |
-| Phase 0 — Scaffold + spike | **Complete** | Worker toolchain, `wrangler.jsonc`, Node/Vitest setup, health route, and external-service spike. The temporary `/spike` routes were removed after Phase 1. |
-| Phase 1 — Runtime port | **Complete** | The shared Hono API runs on Workers through runtime-neutral adapters. The Deno entrypoint remains functional. |
-| Phase 2 — Redis KV | **Complete** | `UpstashKvStore` replaces Deno KV for the Worker; local Redis test infrastructure and KV-backed flow tests are in place. |
-| Phase 3 — Async correctness + third-party cleanup | **Partial** | Cron, streamed-completion draining, QStash cleanup, the instruction batch cap, and Node mail templating with runtime `CLIENT_URL` substitution are done. Live third-party verification and Deno-only package removal remain. |
-| Phase 4 — Tests + CI | **Not started** | Deno tests and CI/deploy workflows still need conversion to Vitest, Node, Docker Compose, and Wrangler. |
-| Phase 5 — Staging + cutover | **Not started** | Production Hyperdrive/Upstash/Worker provisioning, staging smoke tests, DNS cutover, monitoring, and Deno decommission remain. |
+| Phase                                             | Status          | Summary                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase 0 — Scaffold + spike                        | **Complete**    | Worker toolchain, `wrangler.jsonc`, Node/Vitest setup, health route, and external-service spike. The temporary `/spike` routes were removed after Phase 1.                                                                                                                                                                                   |
+| Phase 1 — Runtime port                            | **Complete**    | The shared Hono API runs on Workers through runtime-neutral adapters. The Deno entrypoint remains functional.                                                                                                                                                                                                                                |
+| Phase 2 — Redis KV                                | **Complete**    | `UpstashKvStore` replaces Deno KV for the Worker; local Redis test infrastructure and KV-backed flow tests are in place.                                                                                                                                                                                                                     |
+| Phase 3 — Async correctness + third-party cleanup | **Complete**    | Cron, streamed-completion draining, QStash cleanup, the instruction batch cap, and Node mail templating with runtime `CLIENT_URL` substitution are done. Qdrant Cloud, Gemini streaming, Mailjet, QStash, UploadThing, and Sentry were verified on the staging Worker. Deno-only package removal is deferred to post-cutover cleanup (§7.3). |
+| Phase 4 — Tests + CI                              | **Not started** | Deno tests and CI/deploy workflows still need conversion to Vitest, Node, Docker Compose, and Wrangler.                                                                                                                                                                                                                                      |
+| Phase 5 — Staging + cutover                       | **In progress** | The staging Worker is deployed and verified (§6.4). Production Hyperdrive/Upstash/Worker provisioning, DNS cutover, monitoring, and Deno decommission remain.                                                                                                                                                                                |
 
-The merge includes the Phase 1 review fixes and all Phase 2 work. Phase 3 items A and B are committed on top of it as `38c43a0`, and nothing has been pushed.
+The merge includes the Phase 1 review fixes and all Phase 2 work. Phase 3 items A and B are committed on top of it as `1e47ada`; item C was verified against the staging Worker on 2026-12-04, and item D is part of the post-cutover cleanup. Nothing has been pushed.
 
 ---
 
@@ -88,7 +89,7 @@ Completed:
 - Configured:
   - `compatibility_date: "2026-12-03"`
   - `compatibility_flags: ["nodejs_compat"]`
-  - Worker name `mecha-agent`
+  - Worker name `mecha-agent-server`
   - Daily cron trigger `0 0 * * *`
   - Workers Logs observability
 - Verified the Worker toolchain with `wrangler dev` and `wrangler deploy --dry-run`.
@@ -133,7 +134,7 @@ Completed:
   - Sentry uses `@sentry/cloudflare` in `src/worker/sentry.ts`.
   - The Worker mail sender (`src/worker/runtime/mailsSender.ts`) uses Mailjet's HTTP API; it logs the OTP in development when mail credentials are absent.
   - Environment parsing supports both Deno's lazy `Deno.env` reads and explicit Worker binding initialization.
-- **Phase 1 review fixes** merged in `e95d902`:
+- **Phase 1 review fixes** merged in `0272aed`:
   - Single request-scoped `pg` client with correct connect/close behavior.
   - Deferred stream completion before database shutdown.
   - Scheduled handler throws when QStash rejects an enqueue, so the cron invocation fails visibly and QStash can retry.
@@ -189,9 +190,9 @@ Completed:
 - **Bug fix**: `InferencesMiddleware` previously checked `c.res.status > 299 && c.res.status < 200`, which is impossible; failed inferences were counted against the quota. It now skips non-2xx responses with `c.res.status < 200 || c.res.status > 299`. This middleware is shared, so the fix also affects the Deno runtime.
 - **Live Worker validation** passed for OTP/signup/login, login lockout, metrics, published-agent publish/unpublish cache, quota `429`, and no increment for skipped/no-dataset responses. Full dataset-backed inference was not run because local Ollama/Qdrant were not running; the accounting path is covered by the integration test.
 
-### 3.4 Phase 3 — async correctness (partial)
+### 3.4 Phase 3 — async correctness (complete)
 
-Completed on top of the merge in `38c43a0` (details in [`PHASE3.md`](PHASE3.md)):
+Implemented on top of the merge in `1e47ada` (details in [`PHASE3.md`](PHASE3.md)):
 
 - **Instruction batch cap (A).** `src/constant/instructions.ts` defines
   `maxInstructionsPerInsert = 20` and the shared error message.
@@ -213,44 +214,57 @@ Completed on top of the merge in `38c43a0` (details in [`PHASE3.md`](PHASE3.md))
   `tests/phase3/mailTemplates.test.ts` cover the cap boundaries and the mail
   templating contract.
 
-Still open: live third-party verification (C) and Deno-only package removal
-after cutover (D). The instruction *update* route is still unbounded and has
-the same sequential-embedding cost profile as insert.
+Live third-party verification (C) ran against the staging Worker on 2026-12-04,
+after the staging secrets were set and the staging database was migrated:
+
+- Qdrant Cloud over TLS, Gemini streaming, Mailjet OTP delivery, QStash
+  publishing plus signature verification on `POST /api/background-tasks`,
+  UploadThing deletes, and Sentry error capture all passed.
+- Verification surfaced one bug: the sign-up guard in `AuthController` tested
+  the `authResponsesMessages.notVerifiedEmail` constant instead of the service
+  result, so an existing unverified account always took that branch. It now
+  checks `result.notVerifiedEmail`.
+
+Phase 3 is complete. Item D (removing Deno-only packages) stays in the Phase 5
+decommission checklist because the Deno runtime still depends on them. The
+instruction _update_ route remains unbounded and has the same
+sequential-embedding cost profile as insert; cap it before accepting larger
+update batches.
 
 ---
 
 ## 4. Key files
 
-| File | Purpose |
-| --- | --- |
-| `src/worker.ts` | Worker entrypoint; Sentry wrapper; `fetch` + `scheduled`. |
-| `src/worker/app.ts` | Worker Hono app: `/health-check` and `/api/*` proxy. |
-| `src/worker/runtime/app.ts` | Per-request Worker application bootstrap. |
-| `src/worker/runtime/configurations.ts` | Worker clients, production binding checks, QStash/Mailjet/Qdrant setup. |
-| `src/worker/runtime/env.ts` | Converts Hyperdrive connection data into shared `DB_*` env values. |
-| `src/worker/runtime/lifecycle.ts` | Deferred work + database shutdown ordering. |
-| `src/worker/runtime/mailsSender.ts` | Mailjet HTTP sender used by the Worker. |
-| `src/worker/scheduled.ts` | Cron handler; publishes daily tasks through QStash. |
-| `src/runtime/contracts.ts` | Runtime-neutral DB/KV/mail interfaces. |
-| `src/runtime/pgDatabase.ts` | Worker Postgres adapter over `pg`. |
-| `src/runtime/upstashKv.ts` | Worker Upstash Redis KV adapter. |
-| `src/runtime/kvCodec.ts` | Deno-KV-style key/value encoding for Redis. |
-| `src/runtime/denoDatabase.ts` | Legacy Deno Postgres adapter. |
-| `src/runtime/denoKv.ts` | Legacy Deno KV adapter. |
-| `src/constant/instructions.ts` | Instruction batch cap (`maxInstructionsPerInsert = 20`) and shared limit message. |
-| `src/helpers/createOneTimePasswordMail.ts` | Renders the bundled OTP mail; substitutes `CLIENT_URL` at send time. |
-| `scripts/bundleHtmlMailsTemplates.ts` | Node mail-template bundler (`juice` + `@minify-html/node`). |
-| `src/configurations/bootstrap.ts` | Deno runtime client bootstrap. |
-| `src/configurations/denoKvStoreClient.ts` | Deno KV singleton + local bridge server. |
-| `src/services/bootstrap.ts` | Shared service graph; accepts runtime-specific clients. |
-| `src/helpers/chatResponseHandler.ts` | Streamed response + completion tracking. |
-| `src/middlewares/InferencesMiddleware.ts` | Inference quota and accounting. |
-| `src/services/BackgroundTasksService.ts` | Daily cleanup, rollover, and user-legacy cleanup. |
-| `wrangler.jsonc` | Worker name, entry, compatibility, cron, Hyperdrive binding. |
-| `tests/phase1/` | Worker health, pg mapping, lifecycle/scheduled safety. |
-| `tests/phase2/` | KV codec, adapter, live adapter, and service-flow tests. |
-| `tests/phase3/` | Instruction batch cap and mail-template tests. |
-| `PHASE0.md` / `PHASE1.md` / `PHASE2.md` / `PHASE3.md` | Detailed phase notes. |
+| File                                                  | Purpose                                                                                                                                         |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/worker.ts`                                       | Worker entrypoint; Sentry wrapper; `fetch` + `scheduled`.                                                                                       |
+| `src/worker/app.ts`                                   | Worker Hono app: `/health-check` and `/api/*` proxy.                                                                                            |
+| `src/worker/runtime/app.ts`                           | Per-request Worker application bootstrap.                                                                                                       |
+| `src/worker/runtime/configurations.ts`                | Worker clients, production binding checks, QStash/Mailjet/Qdrant setup.                                                                         |
+| `src/worker/runtime/env.ts`                           | Converts Hyperdrive connection data into shared `DB_*` env values.                                                                              |
+| `src/worker/runtime/lifecycle.ts`                     | Deferred work + database shutdown ordering.                                                                                                     |
+| `src/worker/runtime/mailsSender.ts`                   | Mailjet HTTP sender used by the Worker.                                                                                                         |
+| `src/worker/scheduled.ts`                             | Cron handler; publishes daily tasks through QStash.                                                                                             |
+| `src/runtime/contracts.ts`                            | Runtime-neutral DB/KV/mail interfaces.                                                                                                          |
+| `src/runtime/pgDatabase.ts`                           | Worker Postgres adapter over `pg`.                                                                                                              |
+| `src/runtime/upstashKv.ts`                            | Worker Upstash Redis KV adapter.                                                                                                                |
+| `src/runtime/kvCodec.ts`                              | Deno-KV-style key/value encoding for Redis.                                                                                                     |
+| `src/runtime/denoDatabase.ts`                         | Legacy Deno Postgres adapter.                                                                                                                   |
+| `src/runtime/denoKv.ts`                               | Legacy Deno KV adapter.                                                                                                                         |
+| `src/constant/instructions.ts`                        | Instruction batch cap (`maxInstructionsPerInsert = 20`) and shared limit message.                                                               |
+| `src/helpers/createOneTimePasswordMail.ts`            | Renders the bundled OTP mail; substitutes `CLIENT_URL` at send time.                                                                            |
+| `scripts/bundleHtmlMailsTemplates.ts`                 | Node mail-template bundler (`juice` + `@minify-html/node`).                                                                                     |
+| `src/configurations/bootstrap.ts`                     | Deno runtime client bootstrap.                                                                                                                  |
+| `src/configurations/denoKvStoreClient.ts`             | Deno KV singleton + local bridge server.                                                                                                        |
+| `src/services/bootstrap.ts`                           | Shared service graph; accepts runtime-specific clients.                                                                                         |
+| `src/helpers/chatResponseHandler.ts`                  | Streamed response + completion tracking.                                                                                                        |
+| `src/middlewares/InferencesMiddleware.ts`             | Inference quota and accounting.                                                                                                                 |
+| `src/services/BackgroundTasksService.ts`              | Daily cleanup, rollover, and user-legacy cleanup.                                                                                               |
+| `wrangler.jsonc`                                      | Worker names (`mecha-agent-server`, plus `mecha-agent-server-staging` under `env.staging`), entry, compatibility, cron, and Hyperdrive binding. |
+| `tests/phase1/`                                       | Worker health, pg mapping, lifecycle/scheduled safety.                                                                                          |
+| `tests/phase2/`                                       | KV codec, adapter, live adapter, and service-flow tests.                                                                                        |
+| `tests/phase3/`                                       | Instruction batch cap and mail-template tests.                                                                                                  |
+| `PHASE0.md` / `PHASE1.md` / `PHASE2.md` / `PHASE3.md` | Detailed phase notes.                                                                                                                           |
 
 ---
 
@@ -308,13 +322,13 @@ deno task test:unit
 
 ### 5.3 Local configuration files
 
-| File | Committed? | Use |
-| --- | --- | --- |
-| `.dev.vars.example` | Yes | Template for Worker local bindings. |
-| `.dev.vars` | No (gitignored) | Actual local Worker values. |
-| `docker/.env.example` | Yes | Template for Deno local services. |
-| `docker/.env.development` | No (gitignored) | Actual local Deno values. |
-| `docker/.env.testing` | Yes | Local-only test values; no real secrets. |
+| File                      | Committed?      | Use                                      |
+| ------------------------- | --------------- | ---------------------------------------- |
+| `.dev.vars.example`       | Yes             | Template for Worker local bindings.      |
+| `.dev.vars`               | No (gitignored) | Actual local Worker values.              |
+| `docker/.env.example`     | Yes             | Template for Deno local services.        |
+| `docker/.env.development` | No (gitignored) | Actual local Deno values.                |
+| `docker/.env.testing`     | Yes             | Local-only test values; no real secrets. |
 
 ---
 
@@ -324,24 +338,24 @@ deno task test:unit
 
 Set these through `.dev.vars` locally and through Wrangler secrets/vars in deployed environments.
 
-| Variable | Required in production | Notes |
-| --- | --- | --- |
-| `HYPERDRIVE` | Yes | Hyperdrive binding; `connectionString` is passed to `pg`. |
-| `ENVIRONMENT` | Yes | `development`, `testing`, or `production`. |
-| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Yes | Upstash Redis REST credentials. |
-| `JWT_SECRET_KEY` | Yes | Must match the client's auth secret. |
-| `GEMINI_API_KEY` | Yes | Production LLM/embeddings. |
-| `MODEL_NAME` / `EMBEDDING_MODEL_NAME` | Yes | Gemini model names in production. |
-| `VECTOR_DB_HOST` / `VECTOR_DB_PORT` / `VECTOR_DB_API_KEY` | Host yes; port/key as applicable | Qdrant. |
-| `OBJECT_STORAGE_ACCESS_TOKEN` | Yes | UploadThing token. |
-| `QSTASH_URL` / `QSTASH_TOKEN` | Yes | Background task publishing. |
-| `QSTASH_CURRENT_SIGNING_KEY` / `QSTASH_NEXT_SIGNING_KEY` | Yes | Background route signature verification. |
-| `SERVER_URL` | Yes | Public Worker origin used by QStash. |
-| `CLIENT_URL` | Yes | Public web client origin substituted into OTP mail links at send time. |
-| `MAIL_SENDER_USER` / `MAIL_SENDER_PASS` / `MAIL_SENDER_KEY` | Yes | Mailjet HTTP credentials. |
-| `METRICS_SCRAPPER_TOKEN` | As needed | Prometheus scraping. |
-| `SENTRY_DSN` | As needed | Error reporting. |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `PRO_SUBSCRIPTION_PRICE_ID`, redirect URLs | Optional | Stripe remains wired but optional. |
+| Variable                                                                                 | Required in production           | Notes                                                                  |
+| ---------------------------------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------- |
+| `HYPERDRIVE`                                                                             | Yes                              | Hyperdrive binding; `connectionString` is passed to `pg`.              |
+| `ENVIRONMENT`                                                                            | Yes                              | `development`, `testing`, or `production`.                             |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`                                    | Yes                              | Upstash Redis REST credentials.                                        |
+| `JWT_SECRET_KEY`                                                                         | Yes                              | Must match the client's auth secret.                                   |
+| `GEMINI_API_KEY`                                                                         | Yes                              | Production LLM/embeddings.                                             |
+| `MODEL_NAME` / `EMBEDDING_MODEL_NAME`                                                    | Yes                              | Gemini model names in production.                                      |
+| `VECTOR_DB_HOST` / `VECTOR_DB_PORT` / `VECTOR_DB_API_KEY`                                | Host yes; port/key as applicable | Qdrant.                                                                |
+| `OBJECT_STORAGE_ACCESS_TOKEN`                                                            | Yes                              | UploadThing token.                                                     |
+| `QSTASH_URL` / `QSTASH_TOKEN`                                                            | Yes                              | Background task publishing.                                            |
+| `QSTASH_CURRENT_SIGNING_KEY` / `QSTASH_NEXT_SIGNING_KEY`                                 | Yes                              | Background route signature verification.                               |
+| `SERVER_URL`                                                                             | Yes                              | Public Worker origin used by QStash.                                   |
+| `CLIENT_URL`                                                                             | Yes                              | Public web client origin substituted into OTP mail links at send time. |
+| `MAIL_SENDER_USER` / `MAIL_SENDER_PASS` / `MAIL_SENDER_KEY`                              | Yes                              | Mailjet HTTP credentials.                                              |
+| `METRICS_SCRAPPER_TOKEN`                                                                 | As needed                        | Prometheus scraping.                                                   |
+| `SENTRY_DSN`                                                                             | As needed                        | Error reporting.                                                       |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `PRO_SUBSCRIPTION_PRICE_ID`, redirect URLs | Optional                         | Stripe remains wired but optional.                                     |
 
 `bootstrapWorkerConfigurations()` fails fast in production when the required bindings are missing. The current check list is in `src/worker/runtime/configurations.ts`.
 
@@ -353,28 +367,47 @@ The Deno runtime uses `DB_*`, `VECTOR_DB_*`, `JWT_SECRET_KEY`, `MAIL_*`, `QSTASH
 
 ### 6.3 Validation snapshot (2026-12-04)
 
-| Command | Result |
-| --- | --- |
-| `npm run typecheck` | Passed |
-| `npm test` | 29 passed, 11 skipped (9 files) |
-| `npm run test:kv:local` | 24 passed (4 files) |
-| `deno check src/server.ts` | Passed |
-| `deno task test:unit` | 4 steps passed |
-| `npm run deploy:dry-run` | 3,231.52 KiB / 588.40 KiB gzip |
-| `git diff --check` | Passed |
-| Both Compose config checks | Passed |
+| Command                    | Result                          |
+| -------------------------- | ------------------------------- |
+| `npm run typecheck`        | Passed                          |
+| `npm test`                 | 29 passed, 11 skipped (9 files) |
+| `npm run test:kv:local`    | 24 passed (4 files)             |
+| `deno check src/server.ts` | Passed                          |
+| `deno task test:unit`      | 4 steps passed                  |
+| `npm run deploy:dry-run`   | 3,231.52 KiB / 588.40 KiB gzip  |
+| `git diff --check`         | Passed                          |
+| Both Compose config checks | Passed                          |
 
 The 11 skipped Vitest tests are the live Redis suites, which require `UPSTASH_TEST_REDIS_REST_URL` and `UPSTASH_TEST_REDIS_REST_TOKEN`. `npm run test:kv:local` starts from `docker/.env.testing` and expects `testing_redis`/`testing_redis_rest` to be running.
 
-The dry-run baseline for a clean `npm ci` at `001a70b` is 3,230.50 KiB / 588.06 KiB gzip; the Phase 3 changes add roughly 1 KiB. The larger 3,361.05 KiB figure in the earlier snapshot came from a Deno-installed `node_modules`.
+The dry-run baseline for a clean `npm ci` at `1aa46f2` is 3,230.50 KiB / 588.06 KiB gzip; the Phase 3 changes add roughly 1 KiB. The larger 3,361.05 KiB figure in the earlier snapshot came from a Deno-installed `node_modules`.
+
+### 6.4 Staging verification (2026-12-04)
+
+Run by the operator against `https://mecha-agent-server-staging.abdulrhmangoni.workers.dev`
+(`npx wrangler deploy --env staging`) after the staging secrets were set and
+the staging database was migrated with `dbmate`:
+
+| Check                                   | Result |
+| --------------------------------------- | ------ |
+| Qdrant Cloud (host, port, API key, TLS) | Passed |
+| Gemini streaming                        | Passed |
+| Mailjet HTTP delivery (OTP mail)        | Passed |
+| QStash publish + signature verification | Passed |
+| UploadThing deletes                     | Passed |
+| Sentry error reporting                  | Passed |
+
+These checks need deployed infrastructure and real third-party credentials, so
+they are separate from the local snapshot above. Stripe was not part of this
+pass because it is disabled.
 
 ---
 
 ## 7. Remaining work
 
-### 7.1 Phase 3 — Async correctness + third-party cleanup (partial)
+### 7.1 Phase 3 — Async correctness + third-party cleanup (complete)
 
-Already complete:
+All Phase 3 items are done:
 
 - [x] Worker cron trigger (`wrangler.jsonc`) and `scheduled` handler.
 - [x] Scheduled tasks published through QStash.
@@ -382,37 +415,28 @@ Already complete:
 - [x] `kv.enqueue` replaced with QStash for `delete_user_legacy` and scheduled tasks.
 - [x] Worker-specific Mailjet HTTP sender; no raw SMTP in the Worker path.
 - [x] **A. Bulk instruction inserts are capped.** `maxInstructionsPerInsert = 20`
-  is enforced in the insert validator (413 with a clear message) and again in
-  `VectorDatabaseService.insert` (`RangeError` before any embedding work).
-  `tests/phase3/instructionsBatchSize.test.ts` covers the boundaries. The
-  instruction *update* route is still unbounded and has the same
-  sequential-embedding cost profile — cap it before accepting larger update
-  batches.
+      is enforced in the insert validator (413 with a clear message) and again in
+      `VectorDatabaseService.insert` (`RangeError` before any embedding work).
+      `tests/phase3/instructionsBatchSize.test.ts` covers the boundaries.
 - [x] **B. Mail templating runs on Node with runtime `CLIENT_URL`.** The
-  generator uses `node:fs/promises`, `juice`, and `@minify-html/node`, and is
-  exposed as `npm run bundle-html-mails-templates` (`deno.json` tasks delegate
-  to it). The committed template keeps `{APP_URL}`; `createOneTimePasswordMail`
-  substitutes `CLIENT_URL` at send time and trims a trailing slash. `CLIENT_URL`
-  is part of the shared env schema, `WorkerEnv`, the required production
-  bindings, and `.dev.vars.example`. `tests/phase3/mailTemplates.test.ts` keeps
-  the generated module in sync.
+      generator uses `node:fs/promises`, `juice`, and `@minify-html/node`, and is
+      exposed as `npm run bundle-html-mails-templates` (`deno.json` tasks delegate
+      to it). The committed template keeps `{APP_URL}`; `createOneTimePasswordMail`
+      substitutes `CLIENT_URL` at send time and trims a trailing slash. `CLIENT_URL`
+      is part of the shared env schema, `WorkerEnv`, the required production
+      bindings, and `.dev.vars.example`. `tests/phase3/mailTemplates.test.ts` keeps
+      the generated module in sync.
+- [x] **C. Live third-party verification.** Exercised against the staging Worker
+      `mecha-agent-server-staging` after the staging secrets were set and the
+      staging database was migrated: Qdrant Cloud over TLS, Gemini streaming,
+      Mailjet OTP delivery, QStash publishing with signature verification on
+      `POST /api/background-tasks`, UploadThing deletes, and Sentry error capture
+      all passed. Stripe stays out of scope until it is re-enabled. The pass also
+      fixed the `AuthController` sign-up guard, which now checks
+      `result.notVerifiedEmail` instead of the message constant.
 
-#### C. Live third-party verification
-
-Not yet exercised end-to-end from a deployed Worker:
-
-- Qdrant Cloud (host/port/API key/TLS).
-- UploadThing deletes.
-- Gemini streaming with a real production key.
-- Stripe, if it is re-enabled.
-- Mailjet HTTP delivery.
-- QStash signature verification and retry behavior.
-
-Local quota gating and no-dataset/skipped-inference behavior were validated, but full dataset-backed inference was not run locally because Ollama/Qdrant were unavailable.
-
-#### D. Remove Deno-only packages after cutover
-
-Do **not** remove these while the Deno runtime must keep working:
+Item D is deferred by design: the Deno runtime still uses the packages below, so
+removal happens in the Phase 5 decommission step (§7.3).
 
 - `src/services/MailsSenderService.ts` uses `nodemailer` and `node-mailjet` (Deno runtime only; the Worker uses `WorkerMailsSender`).
 - `src/sentry.ts` uses `@sentry/deno` (Deno runtime only).
@@ -420,7 +444,9 @@ Do **not** remove these while the Deno runtime must keep working:
 - `src/runtime/denoDatabase.ts` uses `deno.land/x/postgres`.
 - `deno.json` still declares Deno-only imports and tasks.
 
-After Phase 5 decommissions Deno, remove the unused packages from `package.json`/`deno.json`, delete the Deno entrypoint/adapters/cron, and remove the Docker server image and Deno CI jobs.
+The instruction _update_ route is still unbounded and has the same
+sequential-embedding cost profile as insert; cap it before accepting larger
+update batches.
 
 ### 7.2 Phase 4 — Tests + CI
 
@@ -472,7 +498,7 @@ Exit criteria: `npm test` covers the app; CI is green on Node 22; a preview/stag
 Work:
 
 - [ ] Provision production infrastructure:
-  - Hyperdrive configuration for the managed Postgres database; replace the placeholder ID `00000000000000000000000000000000` in `wrangler.jsonc`.
+  - A production Hyperdrive config for the production Postgres database, with its ID in the top-level `wrangler.jsonc` block. Staging already has its own; do not point both environments at one database.
   - Dedicated Upstash Redis database and Worker secrets; keep a separate disposable test database.
   - Worker, custom domain, cron trigger.
   - Qdrant Cloud, UploadThing, Mailjet, QStash, Sentry.
@@ -494,7 +520,7 @@ Work:
   - **Published-agent cache** can be rebuilt from Postgres.
   - **OTP, login-limit, inference counters, metrics** are short-lived and can usually reset.
   - If importing directly, encode keys as `kv:` + JSON and values with `src/runtime/kvCodec.ts`; counters must be plain integers. Do not import raw Deno KV keys/values without the codec.
-- [ ] Deploy staging, run smoke/e2e, and compare logs/metrics with Deno.
+- [x] Deploy staging and run smoke/e2e. Staging Worker `mecha-agent-server-staging` has been live since 2026-12-04, with the third-party checks recorded in §6.4; production-side log/metric comparison happens after cutover.
 - [ ] Cut DNS/custom domain at low TTL; keep Deno Deploy available for rollback.
 - [ ] Monitor Sentry, Workers Logs, `/api/metrics`, QStash, and Redis.
 - [ ] Document the rollback procedure.
@@ -507,7 +533,7 @@ Cutover is not a code-only step: the production Hyperdrive ID, Upstash credentia
 
 ## 8. Known issues and gotchas
 
-1. **Placeholder Hyperdrive ID.** `wrangler.jsonc` still has `id: "00000000000000000000000000000000"` and a local `localConnectionString`. Do not deploy this file unchanged.
+1. **Hyperdrive IDs are provisioned.** `wrangler.jsonc` carries the staging ID `7f7656f4a8a645188fb6fc50979535c2` at the top level (Worker `mecha-agent-server`) and under `env.staging` (`mecha-agent-server-staging`). `localConnectionString` is for local dev only. A Hyperdrive config wraps one origin URL, so production needs its own config and ID once its database exists.
 2. **`ENVIRONMENT` is mandatory.** The shared env schema requires it; `.dev.vars.example` sets `development`.
 3. **Local Redis is not Upstash.** The Docker proxy is for development/tests; use a dedicated Upstash database for staging/production. Never expose the REST token to clients.
 4. **`npm test` is not the whole test suite.** It runs only `tests/phase1`–`tests/phase3`. Deno tests still run with `deno task test:unit` / `test:e2e`. The live Redis tests skip unless `UPSTASH_TEST_*` is set.
@@ -549,9 +575,8 @@ Cutover is not a code-only step: the production Hyperdrive ID, Upstash credentia
    ```
 
 5. Pick the next unit of work:
-   - **Phase 3C**: live third-party verification against a deployed Worker (needs infrastructure access).
    - **Phase 4**: test/CI conversion (largest remaining engineering task).
-   - **Phase 5**: provisioning can start in parallel once infrastructure access is available.
+   - **Phase 5**: staging infrastructure exists; production provisioning, cutover, monitoring, and decommission remain.
    - Phase 3D (deno.json/package.json cleanup) stays deferred until after cutover.
 6. Update this document when a phase or checklist item changes. Keep the Deno runtime working until the cutover window closes.
 
@@ -559,29 +584,8 @@ Cutover is not a code-only step: the production Hyperdrive ID, Upstash credentia
 
 ## 10. Open decisions
 
-- Whether bulk instruction *updates* should share the 20-instruction insert cap.
+- Whether bulk instruction _updates_ should share the 20-instruction insert cap.
 - Whether production will import Deno KV Stripe mappings or rebuild them from Stripe.
 - Whether Stripe is in scope for the initial cutover or remains disabled.
-- Staging and production hostnames, plus DNS TTL/rollback ownership.
+- Production hostname and DNS TTL/rollback ownership. Staging runs on `mecha-agent-server-staging.abdulrhmangoni.workers.dev`.
 - Whether to keep the Deno runtime warm during a 1–2 week rollback window (recommended).
-
----
-
-## 11. Git state
-
-At the time of writing:
-
-- `migration/cloudflare-workers` — `001a70b` merge commit; parents `29c1b51` and `e95d902`; plus `38c43a0` (`feat: cap instruction inserts and add Node mail templating`) for Phase 3 items A and B.
-- `review/phase1-runtime-fixes` — `e95d902` (`feat: complete Workers review fixes and Redis KV phase`).
-- Before `MIGRATION.md` was added, the merged tree matched the review branch tree at `e95d902`.
-- None of the migration commits (`001a70b`, `e95d902`, or `38c43a0`) have been pushed to `origin`.
-- The working tree is clean on `migration/cloudflare-workers` after `38c43a0`; the commit does not include the local env files (`.dev.vars`, `docker/.env.development`).
-- The Phase 3 commit contains the batch cap, Node mail bundler, runtime `CLIENT_URL`, tests, `PHASE3.md`, and this handoff update.
-- `MIGRATION.md`, `PHASE3.md`, `src/constant/instructions.ts`, and `tests/phase3/` are tracked in the Phase 3 commit.
-
-Before starting work, run:
-
-```sh
-git status --short --branch
-git log --oneline --graph --decorate -5
-```
