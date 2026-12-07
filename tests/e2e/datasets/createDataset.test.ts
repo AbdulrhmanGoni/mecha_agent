@@ -61,7 +61,7 @@ export default function createDatasetTests({ db }: { db: TestDatabase }) {
             const { error } = await response.json<{ error: string }>();
 
             expect(error).toMatch(/title/g);
-            expect(error).toMatch(/Required/g);
+            expect(error).toMatch(/received undefined/g);
         })
     });
 };

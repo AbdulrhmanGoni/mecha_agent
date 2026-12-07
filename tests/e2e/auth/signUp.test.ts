@@ -63,7 +63,7 @@ export default function signUpTests({ db }: { db: TestDatabase }) {
             const res = await response.json<{ error: string }>()
 
             expect(res.error).toMatch(/signingMethod/g);
-            expect(res.error).toMatch(/Required/g);
+            expect(res.error).toMatch(/received undefined/g);
         });
 
         it("Should succeed to sign up because of the correct credentials", async () => {

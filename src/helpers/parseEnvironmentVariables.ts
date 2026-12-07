@@ -1,7 +1,7 @@
 import z from "zod";
 
 export function parseEnvironmentVariables<
-    T extends z.ZodObject<z.ZodRawShape, z.UnknownKeysParam, z.ZodTypeAny>,
+    T extends z.ZodObject<z.ZodRawShape, z.core.$ZodObjectConfig>,
 >(
     schema: T,
     source: Record<string, string | undefined>,

@@ -29,18 +29,18 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@google/genai": "1.8.0",
+    "@google/genai": "3.7.0",
     "@sentry/cloudflare": "^11.23.0",
     "@upstash/qstash": "2.10.1",
     "@upstash/redis": "^1.41.1",
     "hono": "4.11.9",
     "jose": "^6.2.19",
-    "ollama": "0.5.13",
+    "ollama": "0.6.4",
     "pg": "^8.23.1",
     "qdrant": "npm:@qdrant/js-client-rest@1.12.0",
     "stripe": "18.3.0",
     "uploadthing": "^7.7.4",
-    "zod": "3.25.69"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261201.1",

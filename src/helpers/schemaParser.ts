@@ -3,7 +3,9 @@ import { Context } from "hono";
 
 export default function schemaParser<SchemaT extends ZodRawShape, ValuesT = string>(
     c: Context,
-    schema: z.ZodObject<SchemaT> | z.ZodArray<(z.ZodObject<SchemaT> | z.ZodString), "many" | "atleastone">,
+    schema:
+        | z.ZodObject<SchemaT, z.core.$ZodObjectConfig>
+        | z.ZodArray<z.ZodObject<SchemaT, z.core.$ZodObjectConfig> | z.ZodString>,
     value: Record<string, ValuesT> | Record<string, ValuesT>[],
     errorMessageFormatter?: (message: string, issues: z.ZodIssue) => string
 ) {

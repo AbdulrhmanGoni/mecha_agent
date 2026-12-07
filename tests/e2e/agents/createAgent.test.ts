@@ -25,7 +25,7 @@ export default function createAgentTests({ db }: { db: TestDatabase }) {
 
             const { error } = await response.json<{ error: string }>();
 
-            expect(error).toMatch(/Required/);
+            expect(error).toMatch(/received undefined/);
             expect(error).toMatch(/agentName/);
             expect(error).toMatch(/field/);
         });
