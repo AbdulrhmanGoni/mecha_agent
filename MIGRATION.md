@@ -572,7 +572,7 @@ Cutover is not a code-only step: the production Hyperdrive ID, Upstash credentia
 
 ## 8. Known issues and gotchas
 
-1. **Hyperdrive IDs are environment-specific.** `wrangler.jsonc` currently uses `cec966d3680d4cbe8c664903416f6c7a` at the top level (`mecha-agent-server`) and in `env.testing`, while `env.staging` uses `7f7656f4a8a645188fb6fc50979535c2`. Confirm that the top-level config points at the intended origin, and provision a separate production Hyperdrive config and ID before deploying production. `localConnectionString` is for local dev only; a Hyperdrive config wraps one origin URL.
+1. **Hyperdrive IDs are environment-specific.** `wrangler.jsonc` uses `cec966d3680d4cbe8c664903416f6c7a` at the top level (`mecha-agent-server`), `7f7656f4a8a645188fb6fc50979535c2` under `env.staging`, and the placeholder `00000000000000000000000000000000` under `env.testing` (local-only; never deploy that environment). Confirm that the top-level config points at the intended origin, and provision a separate production Hyperdrive config and ID before deploying production. `localConnectionString` is for local dev only; a Hyperdrive config wraps one origin URL.
 2. **`ENVIRONMENT` is mandatory.** The shared env schema requires it; `.dev.vars.example` sets `development`.
 3. **Local Redis is not Upstash.** The Docker proxy is for development/tests; use a dedicated Upstash database for staging/production. Never expose the REST token to clients.
 4. **`npm test` is not the whole test suite.** The affected Vitest suites run with `npm test`; `npm run test:e2e` boots `wrangler dev` and runs the HTTP plus live Redis suites. The live Redis tests skip unless `UPSTASH_TEST_*` is set.

@@ -59,7 +59,7 @@
       "hyperdrive": [
         {
           "binding": "HYPERDRIVE",
-          "id": "cec966d3680d4cbe8c664903416f6c7a",
+          "id": "00000000000000000000000000000000",
           "localConnectionString": "postgres://testing-username:testing-password@127.0.0.1:10002/testing_mecha_agent?sslmode=disable"
         }
       ],
