@@ -29,141 +29,97 @@ your machine and start your contributions!
 
 #### Prerequisites
 
-##### [Deno](https://deno.com/)
+##### [Node.js](https://nodejs.org/)
 
-The used JavaScript / TypeScript runtime for building the server. <br/> If you
-don't have it, Install it from
-[here](https://docs.deno.com/runtime/getting_started/installation/)
+Node.js 22.12 or newer is required. The Worker runs on the Cloudflare `workerd`
+runtime through Wrangler, and all tooling runs on Node.
 
 ##### [Docker](https://www.docker.com/)
 
-The platform for running all components of **Mecha Agent**'s Backend System in
-containers. <br/> If you don't have it, Install it from
-[here](https://docs.docker.com/desktop/)
+The platform for running the Postgres, Qdrant, Redis, QStash, and observability
+containers. Install it from [here](https://docs.docker.com/desktop/).
 
-#### Setting up development environment
+##### [Ollama](https://ollama.com/)
 
-##### Install system's components
+Runs the development LLM and embedding models on the host. Install it from
+[here](https://ollama.com/download) and make sure `ollama serve` is running.
 
-First clone the repository and enter project's directory
+#### Setting up the development environment
 
-```
+First clone the repository and enter the project directory:
+
+```sh
 git clone https://github.com/AbdulrhmanGoni/mecha_agent.git
 cd mecha_agent
-```
-
-Then Install project's dependencies
-
-```
-deno install
 npm install
 ```
 
-`deno install` installs the Deno runtime imports from `deno.json`;
-`npm install` installs the Node/Wrangler/Vitest toolchain from `package.json`.
-Both are required until the Deno runtime is decommissioned after cutover.
+##### Environment variables :ledger:
 
-Then you have to download the docker image of each component in this backend
-system which are:
-
-- `denoland/deno`
-- `postgres:17.3`
-- `qdrant/qdrant:v1.13.3`
-- `ollama/ollama`
-- `prom/prometheus:v3.2.1`
-- `grafana/grafana:11.6.0`
-
-```
-docker pull denoland/deno postgres:17.3 qdrant/qdrant:v1.13.3 ollama/ollama prom/prometheus:v3.2.1 grafana/grafana:11.6.0
-```
-
-##### Set up Environment Variables :ledger:
-
-Create `.env.development` file inside `docker` folder and set the required
-environment variables in order to be able to run the system in development mode
-correctly.
-
-You can simply copy the environment variables with their default values from
-`.env.example` file to get started faster and you can adjust the variables later
-as you need.
-
-```
-cp docker/.env.example docker/.env.development
-```
-
-> [!TIP]
-> Open `.env.example` file for more details about environment variables
-
-> [!NOTE]
-> If you decided to change `MODEL_NAME` or `EMBEDDING_MODEL_NAME` environment
-> variables, Make sure that the models you choose are available on
-> [Ollama platform](https://ollama.com).
-
-##### Build and run the server :rocket:
-
-Build the image of the server by running the following command
-
-```
-deno task build:dev
-```
-
-Run the database schema migration to setup the schema of the development database
-
-```
-deno task migration up
-```
-
-And them run the following command to start the backend system of **Mecha Agent**
-platform in development mode
-
-```
-deno task start:dev
-```
-
-Now each component of the backend system should be up and running inside a
-docker container on your machine like this :point_down:
-
-```
-dev_server_container is running on http://localhost:10000
-
-dev_database_container is running on http://localhost:5432
-
-dev_ollama_container doesn't listen to any port
-
-dev_vector_database_container is running on http://localhost:6333
-
-dev_prometheus_container is running on http://localhost:9090
-
-dev_grafana_container is running on http://localhost:4444
-```
-
-Lastly, You need to run the following command to download the Large Language
-Model (LLM) that asnwers users queries and the embedding model that converts
-datasets to vectors that are supposed to be stored in the vector database
-(Qdrant).
-
-> [!NOTE]
-> The following command needs the Ollama container up and running to download
-> the models inside of it, So make sure to run `deno task start:dev` before
-> running the following command.
-
-```
-deno task pull-models:dev
-```
-
-> [!NOTE]
-> If you made any changes under `src` directory of the project in your machine,
-> The changes will be reflected to the running container of the server and you
-> will see the result of your changes because `src` directory is binded with the
-> one inside the container, but if you made your changes in the other files and
-> directories, You will need to re-build the image of the server (by running
-> `deno task build:dev`) to see the effect of your changes applied.
-
-To shut down the backend system run :point_down:
+Create the Docker/script environment file and the Worker bindings file:
 
 ```sh
-deno task stop:dev # Stops and deletes all running containers of the backend system
+cp docker/.env.example docker/.env.development
+cp .dev.vars.example .dev.vars
 ```
+
+- `docker/.env.development` configures the Docker Compose services and the
+  Node maintenance scripts.
+- `.dev.vars` supplies the local Worker bindings. Open `.dev.vars.example` for
+  the available values. Most are optional in development; the Worker logs OTP
+  mails instead of sending them when Mailjet is not configured.
+
+The default local Postgres credentials are `localdev` / `localdev-pass` in
+`docker/.env.example`. If you change them, also update the top-level
+`localConnectionString` in `wrangler.jsonc`.
+
+> [!NOTE]
+> If you change `MODEL_NAME` or `EMBEDDING_MODEL_NAME`, make sure the models are
+> available on [Ollama](https://ollama.com).
+
+##### Start the local services :rocket:
+
+Start the Docker services, apply the database schema, initialize the Qdrant
+collection, and pull the Ollama models:
+
+```sh
+npm run dev:services
+npm run db:migrate
+npm run db:init-vector
+npm run models:pull
+```
+
+Then start the Worker with Wrangler:
+
+```sh
+npm run dev
+```
+
+The Worker listens on <http://localhost:8787>. The supporting services are
+available at:
+
+```
+Postgres              http://localhost:5432
+Qdrant                http://localhost:6333
+Redis                 http://localhost:6379
+Redis REST proxy      http://localhost:8079
+QStash                http://localhost:6666
+Ollama (host)         http://localhost:11434
+Prometheus            http://localhost:9090
+Grafana               http://localhost:4444
+```
+
+Wrangler hot-reloads the Worker when files under `src` change. Prometheus and
+the Stripe CLI run in Docker and reach the host Worker through
+`host.docker.internal`.
+
+To stop the Docker services:
+
+```sh
+npm run dev:stop
+```
+
+Press `Ctrl+C` to stop Wrangler.
 
 #### Tests :test_tube:
 

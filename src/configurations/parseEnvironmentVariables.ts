@@ -55,38 +55,14 @@ export const envSchema = z.object({
 
 export type EnvironmentVariables = z.infer<typeof envSchema>;
 
-type DenoLike = {
-    env?: {
-        get(key: string): string | undefined;
-    };
-};
-
 let source: Record<string, string | undefined> | undefined;
 let cached: EnvironmentVariables | undefined;
-
-function readDenoEnvironment(): Record<string, string | undefined> {
-    const deno = (globalThis as { Deno?: DenoLike }).Deno;
-
-    if (!deno?.env) {
-        throw new Error(
-            "Environment variables are not initialized. Call initializeEnvVariables() before using parsedEnvVariables.",
-        );
-    }
-
-    const values: Record<string, string | undefined> = {};
-
-    for (const key in envSchema.shape) {
-        values[key] = deno.env.get(key);
-    }
-
-    return values;
-}
 
 /**
  * Seeds the environment snapshot for the current isolate.
  *
- * Deno reads `Deno.env` lazily, so the Deno entrypoint does not need to call
- * this. The Worker calls it once per isolate with the `env` bindings.
+ * The Worker calls this once per request with its bindings, and the Node test
+ * harness calls it once with the local test values.
  */
 export function initializeEnvVariables(
     values: Record<string, string | undefined>,
@@ -96,10 +72,13 @@ export function initializeEnvVariables(
 }
 
 export function getEnvVariables(): EnvironmentVariables {
-    cached ??= parseEnvironmentVariables(
-        envSchema,
-        source ?? readDenoEnvironment(),
-    );
+    if (!source) {
+        throw new Error(
+            "Environment variables are not initialized. Call initializeEnvVariables() before using parsedEnvVariables.",
+        );
+    }
+
+    cached ??= parseEnvironmentVariables(envSchema, source);
 
     return cached;
 }

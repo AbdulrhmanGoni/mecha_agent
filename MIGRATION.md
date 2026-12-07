@@ -1,12 +1,14 @@
 # Mecha Agent — Cloudflare Workers Migration Handoff
 
-Last updated: **2026-12-06**
+Last updated: **2026-12-07**
 Target branch: **`migration/cloudflare-workers`**
 Merged state: **`1aa46f2`** (`Merge review fixes and Redis KV phase into migration/cloudflare-workers`)
-Phase 3 state: **complete** — items A–C are done and verified; item D is deferred to the post-cutover cleanup in §7.3.
-Phase 4 state: **complete** — Deno tests are converted to Vitest/Node, the e2e harness boots the Worker with `wrangler dev`, and CI/deploy workflows now use Node, Docker Compose, dbmate, and Wrangler.
+Phase 3 state: **complete** — items A–D are done.
+Phase 3D state: **complete and uncommitted** — the legacy Deno runtime and its dependencies were removed; the cleanup awaits review.
+Phase 4 state: **complete** — the Vitest/Node suite and the `wrangler dev` e2e harness are committed as `c3521e5`; CI/deploy use Node 22, Docker Compose, dbmate, and Wrangler.
 Staging Worker: **`mecha-agent-server-staging`** at `https://mecha-agent-server-staging.abdulrhmangoni.workers.dev`, deployed with the provisioned Hyperdrive config and its own Worker secrets.
-Runtime status: **Deno and Cloudflare Workers are both runnable.** Staging Cloudflare resources exist; production traffic has not been cut over, and no production resources have been provisioned yet.
+Runtime status: **Cloudflare Workers in staging; the old Deno Deploy deployment still serves production.** The repository contains only the Worker runtime and Node tooling. Production infrastructure, the data migration, and the DNS cutover remain operator-managed.
+Progress: **all code phases and staging verification are complete; production rollout remains.**
 
 This document is the master handoff for the migration. It is written for an agent or engineer starting with a fresh context. Deeper implementation notes live in:
 
@@ -24,13 +26,14 @@ This document is the master handoff for the migration. It is written for an agen
 | Phase                                             | Status          | Summary                                                                                                                                                                                                                                                                                                                                      |
 | ------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Phase 0 — Scaffold + spike                        | **Complete**    | Worker toolchain, `wrangler.jsonc`, Node/Vitest setup, health route, and external-service spike. The temporary `/spike` routes were removed after Phase 1.                                                                                                                                                                                   |
-| Phase 1 — Runtime port                            | **Complete**    | The shared Hono API runs on Workers through runtime-neutral adapters. The Deno entrypoint remains functional.                                                                                                                                                                                                                                |
-| Phase 2 — Redis KV                                | **Complete**    | `UpstashKvStore` replaces Deno KV for the Worker; local Redis test infrastructure and KV-backed flow tests are in place.                                                                                                                                                                                                                     |
-| Phase 3 — Async correctness + third-party cleanup | **Complete**    | Cron, streamed-completion draining, QStash cleanup, the instruction batch cap, and Node mail templating with runtime `CLIENT_URL` substitution are done. Qdrant Cloud, Gemini streaming, Mailjet, QStash, UploadThing, and Sentry were verified on the staging Worker. Deno-only package removal is deferred to post-cutover cleanup (§7.3). |
-| Phase 4 — Tests + CI                              | **Complete**    | Deno tests converted to Vitest/Node, a Node e2e harness boots `wrangler dev`, and CI/deploy now use Node 22, Docker Compose, dbmate, and Wrangler.                                                                                                                                                                                                 |
-| Phase 5 — Staging + cutover                       | **In progress** | The staging Worker is deployed and verified (§6.4). Production Hyperdrive/Upstash/Worker provisioning, DNS cutover, monitoring, and Deno decommission remain.                                                                                                                                                                                |
+| Phase 1 — Runtime port                            | **Complete**    | The shared Hono API runs on Workers through runtime-neutral adapters. The legacy Deno entrypoint was removed in the Phase 3D cleanup.                                                                                                                                                                                                         |
+| Phase 2 — Redis KV                                | **Complete**    | `UpstashKvStore` replaces the legacy KV adapter for the Worker; local Redis test infrastructure and KV-backed flow tests are in place.                                                                                                                                                                                                       |
+| Phase 3 — Async correctness + third-party cleanup | **Complete**    | Cron, streamed-completion draining, QStash cleanup, the instruction batch cap, Node mail templating with runtime `CLIENT_URL` substitution, and the Deno dependency/code removal are done. Qdrant Cloud, Gemini streaming, Mailjet, QStash, UploadThing, and Sentry were verified on the staging Worker.                                       |
+| Phase 3D — Deno removal                           | **Complete**    | Removed the legacy Deno entrypoints/adapters, Deno scripts and config, the Deno Docker image, and all Deno-only packages. Local development now runs `wrangler dev` on the host against Docker services and host Ollama.                                                                                                                     |
+| Phase 4 — Tests + CI                              | **Complete**    | Vitest/Node tests, a Node e2e harness that boots `wrangler dev`, and CI/deploy on Node 22, Docker Compose, dbmate, and Wrangler.                                                                                                                                                                                                              |
+| Phase 5 — Staging + cutover                       | **In progress** | The staging Worker is deployed and verified (§6.4). Production Hyperdrive/Upstash/Worker provisioning, production secrets, the operator-managed data migration, a production smoke test, DNS cutover, monitoring/rollback, and Deno Deploy decommission remain.                                                                               |
 
-The merge includes the Phase 1 review fixes and all Phase 2 work. Phase 3 items A and B are committed on top of it as `1e47ada`; item C was verified against the staging Worker on 2026-12-04, and item D is part of the post-cutover cleanup. Nothing has been pushed.
+The merge includes the Phase 1 review fixes and all Phase 2 work. Phase 3 items A and B are committed on top of it as `1e47ada`; item C was verified against the staging Worker on 2026-12-04. Phase 4 is committed as `c3521e5`, and the Phase 3D cleanup is uncommitted. Nothing has been pushed.
 
 ---
 
@@ -60,20 +63,12 @@ HTTP client
        └─ scheduled: cron "0 0 * * *"
             └─ runScheduledTasks(env) → QStash enqueue
                  └─ POST /api/background-tasks on the Worker
-
-Legacy Deno runtime
-  └─ src/server.ts → src/app.ts → shared services/controllers/routes
-       ├─ DenoDatabaseClient (deno.land/x/postgres)
-       ├─ DenoKvStore (Deno.openKv)
-       ├─ MailsSenderService (SMTP/nodemailer in development, Mailjet SDK in production)
-       └─ src/denoCron.ts (Deno.cron → QStash)
 ```
 
 Important naming distinction:
 
 - `src/worker.ts` is the **Worker** entrypoint.
 - `src/worker/app.ts` is the **Worker** Hono app (`/health-check` + `/api/*` proxy).
-- `src/server.ts` and `src/app.ts` are the **Deno** entrypoint and app bootstrap.
 
 The Worker builds the application and its database/Redis clients **per request**. Hyperdrive handles connection pooling; do not reintroduce a module-level `pg` pool or a shared request-scoped client.
 
@@ -99,10 +94,10 @@ Completed:
   - `GET /health-check`
   - `/api` and `/api/*`
 
-Bundle size after the Phase 2 merge:
+Bundle size after the Phase 3D cleanup:
 
 ```text
-Total Upload: 3361.05 KiB / gzip: 605.59 KiB
+Total Upload: 3231.08 KiB / gzip: 588.22 KiB
 ```
 
 ### 3.2 Phase 1 — Runtime port
@@ -134,16 +129,16 @@ Completed:
   - JWT uses `jose`.
   - Sentry uses `@sentry/cloudflare` in `src/worker/sentry.ts`.
   - The Worker mail sender (`src/worker/runtime/mailsSender.ts`) uses Mailjet's HTTP API; it logs the OTP in development when mail credentials are absent.
-  - Environment parsing supports both Deno's lazy `Deno.env` reads and explicit Worker binding initialization.
+  - Environment parsing is initialized explicitly from Worker bindings.
 - **Phase 1 review fixes** merged in `0272aed`:
   - Single request-scoped `pg` client with correct connect/close behavior.
   - Deferred stream completion before database shutdown.
   - Scheduled handler throws when QStash rejects an enqueue, so the cron invocation fails visibly and QStash can retry.
   - Health response reads the Worker environment without an `"unknown"` fallback.
   - Phase 0 spike surface removed.
-- **Deno runtime preserved**:
-  - `src/server.ts`, `src/app.ts`, `src/denoCron.ts`, `src/runtime/denoDatabase.ts`, `src/runtime/denoKv.ts`, and `src/configurations/denoKvStoreClient.ts` remain in place.
-  - The Deno app uses the same shared services/controllers/routes and its own adapters.
+- **Legacy Deno runtime preserved during the port** (removed later in Phase 3D):
+  - `src/server.ts`, `src/app.ts`, `src/denoCron.ts`, `src/runtime/denoDatabase.ts`, `src/runtime/denoKv.ts`, and `src/configurations/denoKvStoreClient.ts` stayed in place until the Worker path was verified.
+  - The Deno app used the same shared services/controllers/routes and its own adapters.
 
 ### 3.3 Phase 2 — Redis KV
 
@@ -156,7 +151,7 @@ Completed:
   - Atomic `sum`, `set`, and `delete` through `MULTI`/`EXEC`; commit reports command errors.
   - Counters use `INCRBY`; `bigint` values are restricted to JavaScript safe integers.
 - **Key/value codec** in `src/runtime/kvCodec.ts`:
-  - Structured Deno-style keys become `kv:` + JSON strings.
+  - Structured legacy KV keys become `kv:` + JSON strings.
   - Prefix matching escapes Redis glob metacharacters, so `["inferences"]` does not match `["inferences-old"]`.
   - JSON values carry a `j:` marker; counter values remain plain integers for `INCRBY`.
   - Nested bigints round-trip through a `{ "__bigint": "..." }` marker.
@@ -188,7 +183,7 @@ Completed:
     - Weekly inference rollover
     - `delete_user_legacy`
   - Tests use unique e-mail addresses/agent IDs and clean up their keys. The adapter integration test uses a throwaway key prefix.
-- **Bug fix**: `InferencesMiddleware` previously checked `c.res.status > 299 && c.res.status < 200`, which is impossible; failed inferences were counted against the quota. It now skips non-2xx responses with `c.res.status < 200 || c.res.status > 299`. This middleware is shared, so the fix also affects the Deno runtime.
+- **Bug fix**: `InferencesMiddleware` previously checked `c.res.status > 299 && c.res.status < 200`, which is impossible; failed inferences were counted against the quota. It now skips non-2xx responses with `c.res.status < 200 || c.res.status > 299`.
 - **Live Worker validation** passed for OTP/signup/login, login lockout, metrics, published-agent publish/unpublish cache, quota `429`, and no increment for skipped/no-dataset responses. Full dataset-backed inference was not run because local Ollama/Qdrant were not running; the accounting path is covered by the integration test.
 
 ### 3.4 Phase 3 — async correctness (complete)
@@ -204,7 +199,7 @@ Implemented on top of the merge in `1e47ada` (details in [`PHASE3.md`](PHASE3.md
 - **Node mail-template generator (B).** `scripts/bundleHtmlMailsTemplates.ts`
   now runs on Node (`juice` + `@minify-html/node`, `node:fs/promises`, `Buffer`)
   instead of Deno and `@minify-html/deno`. It is exposed as
-  `npm run bundle-html-mails-templates`, and the `deno.json` tasks delegate to it.
+  `npm run bundle-html-mails-templates`.
   The generated `.min.ts` is byte-identical to the previous Deno output.
 - **Runtime `CLIENT_URL` substitution (B).** The bundled template keeps
   `{APP_URL}`; `createOneTimePasswordMail` substitutes `CLIENT_URL` from the
@@ -226,8 +221,8 @@ after the staging secrets were set and the staging database was migrated:
   result, so an existing unverified account always took that branch. It now
   checks `result.notVerifiedEmail`.
 
-Phase 3 is complete. Item D (removing Deno-only packages) stays in the Phase 5
-decommission checklist because the Deno runtime still depends on them. The
+Phase 3 is complete. Item D (removing Deno-only packages and code) is complete as
+part of the Phase 3D cleanup below. The
 instruction _update_ route remains unbounded and has the same
 sequential-embedding cost profile as insert; cap it before accepting larger
 update batches.
@@ -240,11 +235,10 @@ update batches.
   existing nested-describe composition and run through `tests/e2e/index.test.ts`.
 - **Node test helpers.** `tests/helpers/testDatabase.ts` is a small `pg` client
   wrapper that preserves the tagged-template/options-object API the tests used
-  from `deno.land/x/postgres`. `tests/helpers/mechaTester.ts` now initializes the
-  shared env snapshot from `process.env` and targets `E2E_BASE_URL`.
-- **Legacy Deno KV adapter test.** `tests/unit/denoKvAdapter.test.ts` runs on Node
-  with an in-memory `Deno.Kv` fake and a U64 shim; the `Deno` globals used by
-  `src/runtime/denoKv.ts` are declared minimally in `types/deno-kv.d.ts`.
+  from the old Deno Postgres driver. `tests/helpers/mechaTester.ts` initializes
+  the shared env snapshot from `process.env` and targets `E2E_BASE_URL`.
+- **Legacy Deno KV adapter test removed.** The in-memory `Deno.Kv` fake and the
+  `types/deno-kv.d.ts` shim were deleted together with the adapter in Phase 3D.
 - **Node e2e harness.** `tests/e2e/globalSetup.ts` starts the test Docker
   services, waits for Postgres/Qdrant/Redis REST, runs `dbmate up
   --no-dump-schema`, and boots `wrangler dev --env testing` on port 8787. It
@@ -256,14 +250,32 @@ update batches.
   `.dev.vars.testing` holds local-only Worker bindings.
 - **Deno test scripts removed.** `tests/scripts/*` (`setUpTestingEnvironment`,
   `runTests`, `stopTesting`), `tests/bootstrapTestingConfigs.ts`, and the
-  `testing_server` Compose service are gone. `deno.json` no longer exposes test
-  tasks; tests run through npm.
+  `testing_server` Compose service are gone. Tests run through npm only.
 - **CI.** `.github/workflows/ci-cd.yml` runs Node 22, `npm ci`, typecheck,
   `npm test`, `npm run test:e2e`, and a Wrangler dry-run. Path filters include
   the Node, Docker, Wrangler, and test configuration files.
 - **Deploy.** `.github/workflows/deploy.yml` uses `cloudflare/wrangler-action@v3`
   with per-environment migrations and secrets: staging on `main`, production on
   `v*` tags or manual dispatch.
+
+### 3.6 Phase 3D — Deno removal (complete)
+
+- Deleted the legacy Deno entrypoints and runtime adapters: `src/server.ts`,
+  `src/app.ts`, `src/denoCron.ts`, `src/sentry.ts`,
+  `src/configurations/bootstrap.ts`,
+  `src/configurations/denoKvStoreClient.ts`,
+  `src/runtime/denoDatabase.ts`, `src/runtime/denoKv.ts`, and
+  `src/services/MailsSenderService.ts`.
+- Deleted `deno.json`, `deno.lock`, `docker/ServerDockerfile`, and
+  `docker/.dockerignore`; removed the `dev_server` and `dev_kv_data` Compose
+  services.
+- Removed the Deno-only dependencies `@deno/kv`, `@sentry/deno`, `nodemailer`,
+  `node-mailjet`, and `@types/nodemailer`.
+- Converted the maintenance scripts to Node: `scripts/migration.ts` shells out
+  to `dbmate`, `scripts/initVectorDatabase.ts` uses the Qdrant HTTP API, and
+  `scripts/pullModels.ts` calls the host Ollama API.
+- Local development now runs `wrangler dev` on the host against Docker services
+  and a host-installed Ollama.
 
 ---
 
@@ -282,14 +294,13 @@ update batches.
 | `src/runtime/contracts.ts`                            | Runtime-neutral DB/KV/mail interfaces.                                                                                                          |
 | `src/runtime/pgDatabase.ts`                           | Worker Postgres adapter over `pg`.                                                                                                              |
 | `src/runtime/upstashKv.ts`                            | Worker Upstash Redis KV adapter.                                                                                                                |
-| `src/runtime/kvCodec.ts`                              | Deno-KV-style key/value encoding for Redis.                                                                                                     |
-| `src/runtime/denoDatabase.ts`                         | Legacy Deno Postgres adapter.                                                                                                                   |
-| `src/runtime/denoKv.ts`                               | Legacy Deno KV adapter.                                                                                                                         |
+| `src/runtime/kvCodec.ts`                              | Legacy-KV-style key/value encoding for Redis.                                                                                                   |
 | `src/constant/instructions.ts`                        | Instruction batch cap (`maxInstructionsPerInsert = 20`) and shared limit message.                                                               |
 | `src/helpers/createOneTimePasswordMail.ts`            | Renders the bundled OTP mail; substitutes `CLIENT_URL` at send time.                                                                            |
 | `scripts/bundleHtmlMailsTemplates.ts`                 | Node mail-template bundler (`juice` + `@minify-html/node`).                                                                                     |
-| `src/configurations/bootstrap.ts`                     | Deno runtime client bootstrap.                                                                                                                  |
-| `src/configurations/denoKvStoreClient.ts`             | Deno KV singleton + local bridge server.                                                                                                        |
+| `scripts/migration.ts`                                | Runs `dbmate` with the local or environment-supplied database URL.                                                                              |
+| `scripts/initVectorDatabase.ts`                       | Creates the Qdrant collection and payload indexes.                                                                                              |
+| `scripts/pullModels.ts`                               | Pulls the configured LLM and embedding models into host Ollama.                                                                                 |
 | `src/services/bootstrap.ts`                           | Shared service graph; accepts runtime-specific clients.                                                                                         |
 | `src/helpers/chatResponseHandler.ts`                  | Streamed response + completion tracking.                                                                                                        |
 | `src/middlewares/InferencesMiddleware.ts`             | Inference quota and accounting.                                                                                                                 |
@@ -306,24 +317,26 @@ update batches.
 
 ### 5.1 Worker
 
-Prerequisites: Node.js `>=22.12.0`, npm, Docker.
+Prerequisites: Node.js `>=22.12.0`, npm, Docker, and a host-installed Ollama.
 
 ```sh
 npm install
+cp docker/.env.example docker/.env.development
 cp .dev.vars.example .dev.vars
-npm run bundle-html-mails-templates   # regenerate the committed OTP mail template
 ```
 
-The bundler is the only step that needs the npm devDependencies (`juice`,
-`@minify-html/node`); Wrangler and Vitest use the dependencies in
-`package.json` directly.
+The Docker Compose file runs Postgres, Qdrant, Redis, Redis REST, QStash, the
+observability containers, and the Stripe CLI. Ollama runs on the host so
+`wrangler dev` can reach it at `http://127.0.0.1:11434`.
 
-Start the services you need:
+Start the services, migrate the database, create the Qdrant collection, and pull
+the models:
 
 ```sh
-docker compose --env-file=docker/.env.development \
-  -f docker/docker-compose-dev.yml \
-  up -d dev_database dev_redis dev_redis_rest dev_vector_database
+npm run dev:services
+npm run db:migrate
+npm run db:init-vector
+npm run models:pull
 ```
 
 Then:
@@ -342,27 +355,23 @@ Local behavior:
 - The local Upstash proxy is not suitable for staging or production.
 - The scheduled trigger does not fire automatically in local development; use the Wrangler local explorer or `/cdn-cgi/local/scheduled` to invoke it manually.
 
-### 5.2 Deno (legacy runtime)
+Stop the Docker services with `npm run dev:stop`; stop Wrangler with `Ctrl+C`.
 
-The Deno runtime remains the production runtime until cutover. It uses `docker/.env.development` and the existing Deno tasks:
+### 5.2 Deno (removed)
 
-```sh
-deno task start:dev
-deno task migration
-deno task test:unit
-```
-
-`deno task start:dev` also regenerates the bundled OTP mail template; the Deno task now shells out to `npm run bundle-html-mails-templates`, so `npm install` must have been run once. Do not delete the Deno entrypoint or Deno-only adapters until Phase 5 is complete.
+The legacy Deno runtime, its entrypoints, adapters, tasks, lockfile, and Docker
+image were removed in Phase 3D. `wrangler dev` is the only local runtime; the
+Worker is the only deployment target.
 
 ### 5.3 Local configuration files
 
-| File                      | Committed?      | Use                                      |
-| ------------------------- | --------------- | ---------------------------------------- |
-| `.dev.vars.example`       | Yes             | Template for Worker local bindings.      |
-| `.dev.vars`               | No (gitignored) | Actual local Worker values.              |
-| `docker/.env.example`     | Yes             | Template for Deno local services.        |
-| `docker/.env.development` | No (gitignored) | Actual local Deno values.                |
-| `docker/.env.testing`     | Yes             | Local-only test values; no real secrets. |
+| File                      | Committed?      | Use                                             |
+| ------------------------- | --------------- | ----------------------------------------------- |
+| `.dev.vars.example`       | Yes             | Template for Worker local bindings.             |
+| `.dev.vars`               | No (gitignored) | Actual local Worker values.                     |
+| `docker/.env.example`     | Yes             | Template for Docker services and Node scripts.  |
+| `docker/.env.development` | No (gitignored) | Actual local service/script values.             |
+| `docker/.env.testing`     | Yes             | Local-only test values; no real secrets.        |
 
 ---
 
@@ -393,28 +402,28 @@ Set these through `.dev.vars` locally and through Wrangler secrets/vars in deplo
 
 `bootstrapWorkerConfigurations()` fails fast in production when the required bindings are missing. The current check list is in `src/worker/runtime/configurations.ts`.
 
-### 6.2 Deno variables
+### 6.2 Local service variables
 
-The Deno runtime uses `DB_*`, `VECTOR_DB_*`, `JWT_SECRET_KEY`, `MAIL_*`, `QSTASH_*`, `SERVER_URL`, `CLIENT_URL`, `GEMINI_API_KEY`, `MODEL_NAME`, `EMBEDDING_MODEL_NAME`, `OLLAMA_HOST`, `OBJECT_STORAGE_ACCESS_TOKEN`, `SENTRY_DSN`, and Stripe values from `docker/.env.development` / the Deno Deploy environment.
+`docker/.env.development` configures Docker Compose and the Node maintenance
+scripts: `DB_*` for Postgres, `VECTOR_DB_*` for Qdrant, and
+`OLLAMA_HOST`/model names for `npm run models:pull`. Worker bindings belong in
+`.dev.vars`; the e2e suites load `docker/.env.testing`.
 
-`CLIENT_URL` is consumed at **send time** by `src/helpers/createOneTimePasswordMail.ts` in both runtimes. The committed template keeps the `{APP_URL}` placeholder; an unset value leaves the placeholder in place (surfacing the misconfiguration) instead of baking a relative link. The Worker requires `CLIENT_URL` in production.
+`CLIENT_URL` is consumed at **send time** by `src/helpers/createOneTimePasswordMail.ts`. The committed template keeps the `{APP_URL}` placeholder; an unset value leaves the placeholder in place (surfacing the misconfiguration) instead of baking a relative link. The Worker requires `CLIENT_URL` in production.
 
-### 6.3 Validation snapshot (2026-12-04)
+### 6.3 Validation snapshot (2026-12-06, post-cleanup)
 
-| Command                    | Result                          |
-| -------------------------- | ------------------------------- |
-| `npm run typecheck`        | Passed                          |
-| `npm test`                 | 29 passed, 11 skipped (9 files) |
-| `npm run test:kv:local`    | 24 passed (4 files)             |
-| `deno check src/server.ts` | Passed                          |
-| `deno task test:unit`      | 4 steps passed                  |
-| `npm run deploy:dry-run`   | 3,231.52 KiB / 588.40 KiB gzip  |
-| `git diff --check`         | Passed                          |
-| Both Compose config checks | Passed                          |
+| Command                  | Result                          |
+| ------------------------ | ------------------------------- |
+| `npm run typecheck`      | Passed                          |
+| `npm test`               | 30 passed, 11 skipped (10 files) |
+| `npm run test:e2e`       | 79 passed (3 files)             |
+| `npm run deploy:dry-run` | 3,231.08 KiB / 588.22 KiB gzip  |
+| `wrangler dev` health    | `{"status":"ok","runtime":"cloudflare-workers","environment":"development"}` |
+| `git diff --check`       | Passed                          |
+| Both Compose config checks | Passed                        |
 
 The 11 skipped Vitest tests are the live Redis suites, which require `UPSTASH_TEST_REDIS_REST_URL` and `UPSTASH_TEST_REDIS_REST_TOKEN`. `npm run test:kv:local` starts from `docker/.env.testing` and expects `testing_redis`/`testing_redis_rest` to be running.
-
-The dry-run baseline for a clean `npm ci` at `1aa46f2` is 3,230.50 KiB / 588.06 KiB gzip; the Phase 3 changes add roughly 1 KiB. The larger 3,361.05 KiB figure in the earlier snapshot came from a Deno-installed `node_modules`.
 
 ### 6.4 Staging verification (2026-12-04)
 
@@ -454,8 +463,8 @@ All Phase 3 items are done:
       `tests/phase3/instructionsBatchSize.test.ts` covers the boundaries.
 - [x] **B. Mail templating runs on Node with runtime `CLIENT_URL`.** The
       generator uses `node:fs/promises`, `juice`, and `@minify-html/node`, and is
-      exposed as `npm run bundle-html-mails-templates` (`deno.json` tasks delegate
-      to it). The committed template keeps `{APP_URL}`; `createOneTimePasswordMail`
+      exposed as `npm run bundle-html-mails-templates`. The committed template
+      keeps `{APP_URL}`; `createOneTimePasswordMail`
       substitutes `CLIENT_URL` at send time and trims a trailing slash. `CLIENT_URL`
       is part of the shared env schema, `WorkerEnv`, the required production
       bindings, and `.dev.vars.example`. `tests/phase3/mailTemplates.test.ts` keeps
@@ -469,14 +478,10 @@ All Phase 3 items are done:
       fixed the `AuthController` sign-up guard, which now checks
       `result.notVerifiedEmail` instead of the message constant.
 
-Item D is deferred by design: the Deno runtime still uses the packages below, so
-removal happens in the Phase 5 decommission step (§7.3).
-
-- `src/services/MailsSenderService.ts` uses `nodemailer` and `node-mailjet` (Deno runtime only; the Worker uses `WorkerMailsSender`).
-- `src/sentry.ts` uses `@sentry/deno` (Deno runtime only).
-- `src/configurations/denoKvStoreClient.ts` uses `@denokv-gui-client/bridge-server` for the local KV GUI.
-- `src/runtime/denoDatabase.ts` uses `deno.land/x/postgres`.
-- `deno.json` still declares Deno-only imports and tasks.
+Item D is complete: the Deno runtime and the packages it used were removed in
+Phase 3D (§3.6). The Worker uses `WorkerMailsSender`, `@sentry/cloudflare`,
+`pg`, and `UpstashKvStore` instead; `juice` and `@minify-html/node` remain as
+Node devDependencies for the mail-template bundler.
 
 The instruction _update_ route is still unbounded and has the same
 sequential-embedding cost profile as insert; cap it before accepting larger
@@ -498,10 +503,10 @@ All Phase 4 items are done:
   - HTTP tests run through `tests/e2e/index.test.ts`; live Redis integration
     tests run in the same serial pass.
   - `tests/helpers/testDatabase.ts` wraps `pg` with the tagged-template and
-    options-object API the tests used from `deno.land/x/postgres`.
+    options-object API the tests previously used from the Deno Postgres driver.
 - [x] Extended `vitest.config.ts` and `tsconfig.json` to `tests/unit`,
       `tests/phase1`–`tests/phase3`, `tests/e2e`, `tests/helpers`, `tests/mock`,
-      and `types/deno-kv.d.ts`.
+      and the shared `types/*.d.ts` declarations.
 - [x] Converted test setup/teardown scripts from Deno to Node. The old
       `tests/scripts/*`, `tests/bootstrapTestingConfigs.ts`, and the
       `testing_server` Compose service were removed.
@@ -519,7 +524,7 @@ All Phase 4 items are done:
 
 Current suites:
 
-- `npm test` — 11 Vitest files, 31 passing tests, 11 live-Redis skips.
+- `npm test` — 10 Vitest files, 30 passing tests, 11 live-Redis skips.
 - `npm run test:e2e` — 3 files, 79 tests, including the Worker HTTP suite and
   the live Redis integration suites.
 
@@ -548,17 +553,18 @@ Work:
   - `SENTRY_DSN`, `METRICS_SCRAPPER_TOKEN` as needed
   - Stripe values if re-enabled
   - `CLIENT_URL` (substituted into OTP mail links at send time)
-- [ ] Decide how to handle existing Deno KV data:
+- [ ] Migrate existing production data (operator-managed):
   - **Stripe customer/subscription mappings** are the durable records. Either export/import them into Redis or rebuild them from Stripe webhooks.
   - **Published-agent cache** can be rebuilt from Postgres.
   - **OTP, login-limit, inference counters, metrics** are short-lived and can usually reset.
-  - If importing directly, encode keys as `kv:` + JSON and values with `src/runtime/kvCodec.ts`; counters must be plain integers. Do not import raw Deno KV keys/values without the codec.
+  - If importing KV data directly, encode keys as `kv:` + JSON and values with `src/runtime/kvCodec.ts`; counters must be plain integers. Do not import raw legacy KV keys/values without the codec.
 - [x] Deploy staging and run smoke/e2e. Staging Worker `mecha-agent-server-staging` has been live since 2026-12-04, with the third-party checks recorded in §6.4; production-side log/metric comparison happens after cutover.
-- [ ] Cut DNS/custom domain at low TTL; keep Deno Deploy available for rollback.
+- [ ] Deploy the production Worker and smoke-test it before cutting traffic over.
+- [ ] Cut DNS/custom domain at low TTL.
 - [ ] Monitor Sentry, Workers Logs, `/api/metrics`, QStash, and Redis.
-- [ ] Document the rollback procedure.
-- [ ] Decommission Deno Deploy and the Docker server image after 1–2 clean weeks.
-- [ ] Then complete Phase 3 item D (remove Deno-only dependencies and code).
+- [ ] Document the rollback procedure (redeploy the previous Worker version).
+- [x] Remove the Deno runtime, tooling, Docker image, and dependencies (Phase 3D).
+- [ ] Decommission the old Deno Deploy deployment after production is stable (operator-managed).
 
 Cutover is not a code-only step: the production Hyperdrive ID, Upstash credentials, domain, and secrets must exist before the Worker can serve production traffic.
 
@@ -566,17 +572,17 @@ Cutover is not a code-only step: the production Hyperdrive ID, Upstash credentia
 
 ## 8. Known issues and gotchas
 
-1. **Hyperdrive IDs are provisioned.** `wrangler.jsonc` carries the staging ID `7f7656f4a8a645188fb6fc50979535c2` at the top level (Worker `mecha-agent-server`) and under `env.staging` (`mecha-agent-server-staging`). `localConnectionString` is for local dev only. A Hyperdrive config wraps one origin URL, so production needs its own config and ID once its database exists.
+1. **Hyperdrive IDs are environment-specific.** `wrangler.jsonc` currently uses `cec966d3680d4cbe8c664903416f6c7a` at the top level (`mecha-agent-server`) and in `env.testing`, while `env.staging` uses `7f7656f4a8a645188fb6fc50979535c2`. Confirm that the top-level config points at the intended origin, and provision a separate production Hyperdrive config and ID before deploying production. `localConnectionString` is for local dev only; a Hyperdrive config wraps one origin URL.
 2. **`ENVIRONMENT` is mandatory.** The shared env schema requires it; `.dev.vars.example` sets `development`.
 3. **Local Redis is not Upstash.** The Docker proxy is for development/tests; use a dedicated Upstash database for staging/production. Never expose the REST token to clients.
-4. **`npm test` is not the whole test suite.** It runs only `tests/phase1`–`tests/phase3`. Deno tests still run with `deno task test:unit` / `test:e2e`. The live Redis tests skip unless `UPSTASH_TEST_*` is set.
-5. **Don't run `deno install` while `wrangler dev` is watching.** It rewrites `node_modules` and can cause transient bundling errors (for example unresolved `jose`, `@upstash/redis`, or `hono/validator`). Stop the dev server, run `npm install`/`npm ci`, then restart Wrangler.
+4. **`npm test` is not the whole test suite.** The affected Vitest suites run with `npm test`; `npm run test:e2e` boots `wrangler dev` and runs the HTTP plus live Redis suites. The live Redis tests skip unless `UPSTASH_TEST_*` is set.
+5. **Use `npm ci` to restore dependencies.** Run it while Wrangler is stopped; replacing `node_modules` under a running `wrangler dev` can cause transient bundling errors.
 6. **Request-scoped resources.** `PgDatabaseClient` is a single `pg.Client` per request. Do not cache it globally or reuse it across requests; Hyperdrive handles pooling.
 7. **Stream completion is lifecycle-owned.** Any new LLM client must forward `onStreamCompletion`; otherwise the chat history write can race with `pgClient.end()`.
-8. **Inference accounting is shared.** The `InferencesMiddleware` status fix affects both runtimes. Keep the check as `< 200 || > 299`.
+8. **Inference accounting uses the shared middleware.** Keep the status check as `< 200 || > 299`.
 9. **KV counter limits.** `UpstashKvStore` counters must fit in `Number.MAX_SAFE_INTEGER`; Redis `INCRBY` is used. MGET batches are capped at 100.
 10. **Prefix encoding matters.** Use `encodePrefix()`/`encodeKey()` rather than hand-building Redis keys; JSON brackets need glob escaping.
-11. **Deno-only packages are still in `package.json` devDependencies.** They are used by the retained Deno runtime, not the Worker. Remove them only after cutover. The mail bundler is the exception: `juice` and `@minify-html/node` are npm devDependencies for the Node bundler only, and their Deno counterparts were removed from `deno.json`.
+11. **The runtime is Worker-only.** There is no Deno entrypoint or `node_modules`-installed Deno toolchain. Do not reintroduce Deno-specific globals or `Deno.env` reads; use `initializeEnvVariables()` with Worker bindings.
 12. **`CLIENT_URL` is substituted at send time, not build time.** The committed OTP template keeps its `{APP_URL}` placeholder; leave it in place when regenerating. An unset `CLIENT_URL` leaves the placeholder visible rather than baking a wrong origin.
 13. **Sentry traces are disabled.** `src/worker.ts` sets `tracesSampleRate: 0`; only errors are reported. Adjust deliberately if tracing is needed.
 14. **Workers Paid plan** is part of the locked-in stack. Validate CPU/time limits for long streams; inserts are now bounded at 20 instructions, but updates are still unbounded.
@@ -598,26 +604,25 @@ Cutover is not a code-only step: the production Hyperdrive ID, Upstash credentia
    npm run deploy:dry-run
    ```
 
-4. Start local Redis/Postgres and run the KV suite:
+4. Start local services and run the KV suite:
 
    ```sh
-   docker compose --env-file=docker/.env.development \
-     -f docker/docker-compose-dev.yml \
-     up -d dev_database dev_redis dev_redis_rest
+   npm run dev:services
+   npm run db:migrate
    npm run test:kv:local
    ```
 
 5. Pick the next unit of work:
-   - **Phase 5**: staging infrastructure exists; production provisioning, cutover, monitoring, and decommission remain.
-   - Phase 3D (deno.json/package.json cleanup) stays deferred until after cutover.
-6. Update this document when a phase or checklist item changes. Keep the Deno runtime working until the cutover window closes.
+   - Review and commit the Phase 3D cleanup (currently uncommitted).
+   - **Phase 5**: staging is live; production provisioning, the operator-managed
+     data migration, cutover, monitoring, and Deno Deploy decommission remain.
+6. Update this document when a phase or checklist item changes.
 
 ---
 
 ## 10. Open decisions
 
 - Whether bulk instruction _updates_ should share the 20-instruction insert cap.
-- Whether production will import Deno KV Stripe mappings or rebuild them from Stripe.
 - Whether Stripe is in scope for the initial cutover or remains disabled.
 - Production hostname and DNS TTL/rollback ownership. Staging runs on `mecha-agent-server-staging.abdulrhmangoni.workers.dev`.
-- Whether to keep the Deno runtime warm during a 1–2 week rollback window (recommended).
+- Production data migration method for durable Stripe mappings and Postgres records.

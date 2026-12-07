@@ -1,8 +1,9 @@
 # Phase 2 — Redis KV
 
-Phase 2 moves the Worker's KV dependency from Deno KV to Upstash Redis while the
-Deno runtime keeps using `DenoKvStore`. Both runtimes consume the same
-`KVStore`/`KVAtomic` contracts from `src/runtime/contracts.ts`.
+Phase 2 moves the Worker's KV dependency from Deno KV to Upstash Redis. The
+legacy Deno runtime kept using `DenoKvStore` until it was removed in the Phase 3D
+cleanup; the Worker uses `UpstashKvStore` through the shared `KVStore`/`KVAtomic`
+contracts in `src/runtime/contracts.ts`.
 
 ## Implementation
 
@@ -88,8 +89,8 @@ database for integration tests. Store the REST URL and token as Worker secrets;
 do not commit them or expose them to the client. `src/worker/runtime/configurations.ts`
 fails fast in production when either binding is missing.
 
-The Deno runtime still reads `Deno.openKv()` through `src/runtime/denoKv.ts`, so
-the two runtimes can coexist until cutover.
+The legacy Deno KV adapter (`src/runtime/denoKv.ts`) was removed in the Phase 3D
+cleanup, so the Worker is the only runtime.
 
 ## Remaining work
 
@@ -102,7 +103,7 @@ Phase 2 does not provision production infrastructure. Before cutover:
   connectivity from the deployed Worker.
 - Wire deployment/migrations into CI and run a staged traffic cutover.
 - Decommission the Deno entrypoint and Docker server image after the cutover
-  window.
+  window. (The code and image were removed in the Phase 3D cleanup.)
 
 The next plan phase (async correctness and third-party cleanup) still needs:
 
@@ -110,7 +111,7 @@ The next plan phase (async correctness and third-party cleanup) still needs:
   Qdrant upsert to a QStash job.
 - A Node-based mail-template generator and runtime `CLIENT_URL` substitution.
 - Removal of the Deno-only packages from the dependency graph once the Deno
-  runtime is retired.
+  runtime is retired. (Completed in Phase 3D.)
 - Live verification of Qdrant Cloud, UploadThing deletes, Gemini streaming, and
   Stripe if it is re-enabled.
 

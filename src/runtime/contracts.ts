@@ -1,9 +1,8 @@
 /**
- * Runtime contracts shared by the Deno entrypoint and the Cloudflare Worker.
+ * Runtime contracts shared by the Cloudflare Worker and the Node test harness.
  *
- * The application code depends on these interfaces instead of runtime-specific
- * APIs (`Deno.Kv`, `deno.land/x/postgres`, ...), which lets each runtime supply
- * its own adapter.
+ * The application code depends on these interfaces instead of concrete client
+ * implementations, which keeps the services testable outside the Worker.
  */
 
 export type KVKey = readonly (string | number | boolean | bigint)[];

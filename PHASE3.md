@@ -4,7 +4,7 @@ Phase 3 hardens request paths that can exceed Worker CPU/time limits and removes
 Deno-only tooling from the mail-template build. All items are complete: the batch
 cap and Node mail templating are implemented, Qdrant Cloud, Gemini streaming,
 Mailjet, QStash, UploadThing, and Sentry were verified on the staging Worker, and
-Deno-only package removal is deferred until after cutover.
+the Deno-only packages and runtime code were removed in the Phase 3D cleanup.
 
 ## Instruction batch cap
 
@@ -34,8 +34,8 @@ Deno-only package removal is deferred until after cutover.
   npm run bundle-html-mails-templates
   ```
 
-  `deno.json`'s `bundle-html-mails-templates:dev`/`:prod` tasks delegate to the
-  npm script so existing commands keep working.
+  The `deno.json` tasks (removed in Phase 3D) delegated to the npm script so
+  existing commands kept working during the transition.
 - The generator writes the committed
   `src/constant/html-mails-templates/oneTimePasswordMailTemplate.min.ts` plus the
   gitignored `.min.txt` artifact. The committed module is byte-identical to the
@@ -82,15 +82,15 @@ so an existing unverified account always took that branch. It now checks
 
 ## Validation
 
-Current results (2026-12-04):
+Current results (2026-12-04; Deno commands were removed in the Phase 3D cleanup):
 
 | Command | Result |
 | --- | --- |
 | `npm run typecheck` | Passed |
 | `npm test` | 29 passed, 11 skipped (9 files) |
 | `npm run test:kv:local` | 24 passed (4 files) |
-| `deno check src/server.ts` | Passed |
-| `deno task test:unit` | 4 steps passed |
+| `deno check src/server.ts` | Passed (historical) |
+| `deno task test:unit` | 4 steps passed (historical) |
 | `npm run deploy:dry-run` | 3,231.52 KiB / 588.40 KiB gzip |
 | `git diff --check` | Passed |
 | Both Compose config checks | Passed |
@@ -111,10 +111,9 @@ Staging (same day), against `mecha-agent-server-staging`:
 
 ## Deferred
 
-- **D. Remove Deno-only packages.** Deferred until after cutover; the Deno
-  runtime still uses `nodemailer`, `node-mailjet`, `@sentry/deno`,
-  `@denokv-gui-client/bridge-server`, and deno.land/x/postgres. Tracked in the
-  Phase 5 decommission checklist in [`MIGRATION.md`](MIGRATION.md).
+- [x] **D. Remove Deno-only packages and code.** Completed in Phase 3D: the Deno
+  entrypoints/adapters, `deno.json`, `deno.lock`, the Deno Docker image, and the
+  Deno-only packages were removed. See [`MIGRATION.md`](MIGRATION.md) §3.6.
 - **Instruction *update* route cap.** Updates are still unbounded and re-embed
   every instruction; apply the same 20-item cap before accepting larger update
   batches.

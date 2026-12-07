@@ -1,20 +1,42 @@
-import z from "zod";
-import { parseEnvironmentVariables } from "../src/helpers/parseEnvironmentVariables.ts";
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import process from "node:process";
+import { z } from "zod";
 
-export const envSchema = z.object({
-    DB_NAME: z.string(),
-    DB_USERNAME: z.string(),
-    DB_PASSWORD: z.string(),
-    DB_PORT: z.coerce.number(),
+const envFile = "docker/.env.development";
+
+if (existsSync(envFile)) {
+    process.loadEnvFile(envFile);
+}
+
+const envSchema = z.object({
+    DB_HOST: z.string().default("127.0.0.1"),
+    DB_PORT: z.coerce.number().default(5432),
+    DB_NAME: z.string().default("mecha_agent"),
+    DB_USERNAME: z.string().default("localdev"),
+    DB_PASSWORD: z.string().default("localdev-pass"),
+    DB_REQUIRE_SSL_MODE: z.string().optional(),
 });
 
-const env = parseEnvironmentVariables(envSchema);
+const env = envSchema.parse(process.env);
+const sslMode = env.DB_REQUIRE_SSL_MODE === "true" ? "require" : "disable";
+const databaseUrl = process.env.DATABASE_URL ??
+    `postgres://${encodeURIComponent(env.DB_USERNAME)}:${
+        encodeURIComponent(env.DB_PASSWORD)
+    }@${env.DB_HOST}:${env.DB_PORT}/${env.DB_NAME}?sslmode=${sslMode}`;
 
-const DATABASE_URL = `postgres://${env.DB_USERNAME}:${env.DB_PASSWORD}@localhost:${env.DB_PORT}/${env.DB_NAME}?sslmode=disable`;
+const dbmate = process.platform === "win32"
+    ? "dbmate.cmd"
+    : "./node_modules/.bin/dbmate";
 
-const migrationCommand = new Deno.Command(
-    Deno.execPath(),
-    { args: ["-E", "--allow-run", "dbmate", "-u", DATABASE_URL, ...Deno.args] }
-)
+const result = spawnSync(
+    dbmate,
+    ["--url", databaseUrl, ...process.argv.slice(2)],
+    { stdio: "inherit" },
+);
 
-migrationCommand.spawn().output()
+if (result.error) {
+    throw result.error;
+}
+
+process.exit(result.status ?? 1);

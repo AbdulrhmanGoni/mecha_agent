@@ -5,4 +5,4 @@ scrape_configs:
   - job_name: "Mecha Agent system's traffic scrapper"
     metrics_path: /api/metrics/traffic
     static_configs:
-      - targets: ["dev_server:10000"]
+      - targets: ["host.docker.internal:8787"]

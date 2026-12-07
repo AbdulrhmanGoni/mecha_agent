@@ -34,7 +34,6 @@ export class MockPaymentGatewayClient extends StripePaymentGatewayClient {
     }
 
     override verifyWebhookSigning(_body: string, _signature: string) {
-        // deno-lint-ignore no-explicit-any
         return Promise.resolve({} as any)
     }
 }

@@ -17,33 +17,26 @@
   "include": [
     "src/**/*.ts",
     "types/global.d.ts",
-    "types/deno-kv.d.ts",
     "types/users.d.ts",
     "types/instructions.d.ts",
     "types/apiKeys.d.ts",
     "types/agents.d.ts",
     "types/subscriptions.d.ts",
     "types/chats.d.ts",
+    "scripts/**/*.ts",
     "tests/phase1/**/*.ts",
     "tests/phase2/**/*.ts",
     "tests/phase3/**/*.ts",
     "tests/unit/**/*.ts",
     "tests/e2e/**/*.ts",
     "tests/helpers/**/*.ts",
-    "tests/mock/**/*.ts"
+    "tests/mock/**/*.ts",
+    "vitest.config.ts",
+    "vitest.e2e.config.ts"
   ],
   "exclude": [
     "node_modules",
     "dist",
-    ".wrangler",
-    "src/app.ts",
-    "src/server.ts",
-    "src/sentry.ts",
-    "src/denoCron.ts",
-    "src/configurations/bootstrap.ts",
-    "src/configurations/denoKvStoreClient.ts",
-    "src/runtime/denoDatabase.ts",
-    "src/runtime/denoKv.ts",
-    "src/services/MailsSenderService.ts"
+    ".wrangler"
   ]
 }

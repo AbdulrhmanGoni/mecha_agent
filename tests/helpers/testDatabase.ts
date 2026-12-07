@@ -29,9 +29,8 @@ function toCamelCaseRow(row: Record<string, unknown>) {
 /**
  * Small `pg` client used by the Node e2e tests for seeding and assertions.
  *
- * It mirrors the subset of `deno.land/x/postgres` that the tests used:
- * tagged templates, an options object with optional camelCase mapping, and
- * `queryObject(text, args)`.
+ * It mirrors the tagged-template and options-object call styles used by the
+ * test helpers, with optional camelCase row mapping.
  */
 export class TestDatabase {
     private readonly client: Client;

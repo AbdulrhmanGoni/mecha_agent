@@ -5,7 +5,7 @@ const JSON_VALUE_PREFIX = "j:";
 const INTEGER_VALUE_PATTERN = /^-?\d+$/;
 
 /**
- * Encodes a structured Deno KV key into a Redis-safe string.
+ * Encodes a structured KV key into a Redis-safe string.
  * JSON keeps the segments unambiguous (including paths and e-mail addresses).
  */
 export function encodeKey(key: KVKey): string {
@@ -26,7 +26,7 @@ function escapeGlob(value: string): string {
 }
 
 /**
- * Builds a Redis MATCH pattern for a Deno KV prefix.
+ * Builds a Redis MATCH pattern for a structured KV prefix.
  *
  * `["inferences"]` becomes `kv:\["inferences",*`, so it matches
  * `kv:["inferences","user@example.com"]` but not `kv:["inferences-old",...]`.

@@ -1,5 +1,9 @@
 # Phase 1 — Worker runtime port
 
+> Historical note: the legacy Deno entrypoint and adapters described below were
+> removed in the Phase 3D cleanup. The Worker is now the only runtime; see
+> [`MIGRATION.md`](MIGRATION.md) for the current setup.
+
 Phase 1 adds a Cloudflare Workers runtime for the existing Hono API while retaining
 the Deno entrypoint at `src/server.ts`.
 
