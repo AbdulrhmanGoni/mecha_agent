@@ -31,7 +31,7 @@
         "ENVIRONMENT": "production",
         "SERVER_URL": "https://mecha-agent-server-staging.abdulrhmangoni.workers.dev",
         "CLIENT_URL": "https://mecha-agent-staging.abdulrhmangoni.workers.dev",
-        "MODEL_NAME": "gemma-4-31b-it",
+        "MODEL_NAME": "gemini-3.5-flash-lite",
         "EMBEDDING_MODEL_NAME": "gemini-embedding-2"
       },
       "hyperdrive": [
