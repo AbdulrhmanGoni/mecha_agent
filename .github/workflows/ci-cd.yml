@@ -68,7 +68,7 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Unit and phase tests
+      - name: Unit and service tests
         run: npm test
 
       - name: End-to-end and live Redis tests

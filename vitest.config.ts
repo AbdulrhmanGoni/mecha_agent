@@ -4,9 +4,9 @@ export default defineConfig({
     test: {
         include: [
             "tests/unit/**/*.test.ts",
-            "tests/phase1/**/*.test.ts",
-            "tests/phase2/**/*.test.ts",
-            "tests/phase3/**/*.test.ts",
+            "tests/runtime/**/*.test.ts",
+            "tests/kv/**/*.test.ts",
+            "tests/services/**/*.test.ts",
         ],
         environment: "node",
     },

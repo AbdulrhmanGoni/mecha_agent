@@ -23,7 +23,7 @@ const baseEnvironment = {
     DB_USERNAME: "mecha_agent",
     DB_PASSWORD: "mecha_agent",
     VECTOR_DB_HOST: "localhost",
-    JWT_SECRET_KEY: "phase3-test-secret",
+    JWT_SECRET_KEY: "services-test-secret",
 };
 
 afterEach(() => resetEnvVariablesForTests());

@@ -12,7 +12,7 @@ if (Boolean(url) !== Boolean(token)) {
 }
 
 const store = url && token ? UpstashKvStore.fromConfig(url, token) : undefined;
-const testPrefix = ["__mecha_agent_phase2_test__", randomUUID()] as const;
+const testPrefix = ["__mecha_agent_kv_test__", randomUUID()] as const;
 const wait = (milliseconds: number) =>
     new Promise((resolve) => setTimeout(resolve, milliseconds));
 

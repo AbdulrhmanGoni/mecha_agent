@@ -26,8 +26,8 @@ if (Boolean(url) !== Boolean(token)) {
 
 const store = url && token ? UpstashKvStore.fromConfig(url, token) : undefined;
 const runId = randomUUID();
-const emailFor = (name: string) => `phase2-${name}-${runId}@example.com`;
-const agentId = `phase2-agent-${runId}`;
+const emailFor = (name: string) => `kv-${name}-${runId}@example.com`;
+const agentId = `kv-agent-${runId}`;
 
 async function redisCommand<T>(...command: Array<string | number>): Promise<T> {
     const response = await fetch(url!, {
@@ -56,7 +56,7 @@ describe.skipIf(!store)("KV-backed service flows", () => {
             DB_USERNAME: "mecha_agent",
             DB_PASSWORD: "mecha_agent",
             VECTOR_DB_HOST: "localhost",
-            JWT_SECRET_KEY: "phase2-test-secret",
+            JWT_SECRET_KEY: "kv-test-secret",
         });
     });
 
@@ -280,14 +280,14 @@ describe.skipIf(!store)("KV-backed service flows", () => {
         const controller = new MetricsController(store!);
 
         app.use("*", (c, next) => middleware.collectTrafficMetrics(c, next));
-        app.get(`/api/phase2-metrics/${runId}`, (c) => c.json({ ok: true }));
+        app.get(`/api/kv-metrics/${runId}`, (c) => c.json({ ok: true }));
         app.get("/api/metrics/traffic", (c) => controller.exposeTrafficMetrics(c));
 
-        expect((await app.request(`/api/phase2-metrics/${runId}`)).status).toBe(200);
+        expect((await app.request(`/api/kv-metrics/${runId}`)).status).toBe(200);
 
         const metricKey = JSON.stringify([
             "total_http_requests",
-            `/api/phase2-metrics/${runId}`,
+            `/api/kv-metrics/${runId}`,
             "GET",
             200,
         ]);
@@ -308,7 +308,7 @@ describe.skipIf(!store)("KV-backed service flows", () => {
         const rendered = await app.request("/api/metrics/traffic");
         const text = await rendered.text();
         expect(text).toContain(
-            `total_http_requests{path="/api/phase2-metrics/${runId}", method="GET", status="200"} 1`,
+            `total_http_requests{path="/api/kv-metrics/${runId}", method="GET", status="200"} 1`,
         );
         expect(text).toContain('http_requests_latencies_bucket{le="+Inf"}');
 

@@ -10,7 +10,7 @@ export default defineConfig({
     test: {
         include: [
             "tests/e2e/index.test.ts",
-            "tests/phase2/**/*.integration.test.ts",
+            "tests/kv/**/*.integration.test.ts",
         ],
         environment: "node",
         fileParallelism: false,

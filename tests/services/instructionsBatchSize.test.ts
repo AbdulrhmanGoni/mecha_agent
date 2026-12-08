@@ -185,8 +185,8 @@ describe("VectorDatabaseService instruction batch guard", () => {
 
         await expect(
             service.insert({
-                datasetId: "phase3-dataset",
-                userEmail: "phase3@example.com",
+                datasetId: "services-dataset",
+                userEmail: "services@example.com",
                 instructions: buildInstructions(maxInstructionsPerBatch + 1),
             }),
         ).rejects.toThrow(RangeError);
@@ -199,8 +199,8 @@ describe("VectorDatabaseService instruction batch guard", () => {
 
         await expect(
             service.insert({
-                datasetId: "phase3-dataset",
-                userEmail: "phase3@example.com",
+                datasetId: "services-dataset",
+                userEmail: "services@example.com",
                 instructions: buildInstructions(maxInstructionsPerBatch),
             }),
         ).resolves.toEqual({ status: "completed" });

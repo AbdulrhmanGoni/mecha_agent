@@ -127,7 +127,7 @@ Press `Ctrl+C` to stop Wrangler.
 #### Tests :test_tube:
 
 Tests run on Node 22 with [Vitest](https://vitest.dev/). The suites live under
-`tests/unit`, `tests/phase1`–`tests/phase3`, and `tests/e2e`.
+`tests/unit`, `tests/runtime`, `tests/kv`, `tests/services`, and `tests/e2e`.
 
 Install the Node dependencies first:
 
@@ -135,7 +135,7 @@ Install the Node dependencies first:
 npm install
 ```
 
-Run the fast unit and phase suites (no Docker required):
+Run the fast unit and service suites (no Docker required):
 
 ```sh
 npm test
