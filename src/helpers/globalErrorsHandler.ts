@@ -5,20 +5,38 @@ import { HTTPException } from "hono/http-exception";
 import parsedEnvVariables from "../configurations/parseEnvironmentVariables.ts";
 import { captureException } from "../observability/errorReporter.ts";
 
+/**
+ * Collects field names only. Request values (passwords, OTPs, tokens) must
+ * never be forwarded to the error reporter.
+ */
+export function collectFieldNames(value: unknown, prefix = ""): string[] {
+    if (value === null || typeof value !== "object") {
+        return [];
+    }
+
+    return Object.entries(value).flatMap(([field, nested]) => {
+        const name = prefix ? `${prefix}.${field}` : field;
+
+        return nested !== null && typeof nested === "object" && !Array.isArray(nested)
+            ? [name, ...collectFieldNames(nested, name)]
+            : [name];
+    });
+}
+
 export default async (err: Error | HTTPResponseError, c: Context<BlankEnv, never, never>) => {
     if (parsedEnvVariables.ENVIRONMENT !== "production") {
         console.log(err)
     }
 
-    Promise.resolve().then(() => captureException(err, {
+    void Promise.resolve().then(() => captureException(err, {
         user: { email: (c.var as Record<string, string> | undefined)?.userEmail },
         extra: {
             route: `${c.req.method} ${routePath(c)}`,
-            fullUrl: c.req.url,
-            payload: {
-                json: c.req.valid("json"),
-                form: c.req.valid("form"),
-                query: c.req.valid("query"),
+            path: c.req.path,
+            payloadFields: {
+                json: collectFieldNames(c.req.valid("json")),
+                form: collectFieldNames(c.req.valid("form")),
+                query: collectFieldNames(c.req.valid("query")),
             }
         }
     }))
