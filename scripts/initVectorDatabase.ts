@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
     datasetsCollection,
     embeddingDimensions,
+    embeddingProviderForEnvironment,
 } from "../src/constant/vectorDB.ts";
 
 const envFile = "docker/.env.development";
@@ -13,12 +14,17 @@ if (existsSync(envFile)) {
 }
 
 const envSchema = z.object({
+    ENVIRONMENT: z.enum(["development", "testing", "production"]).default(
+        "development",
+    ),
     VECTOR_DB_HOST: z.string().default("127.0.0.1"),
     VECTOR_DB_PORT: z.coerce.number().default(6333),
     VECTOR_DB_API_KEY: z.string().optional(),
 });
 
 const env = envSchema.parse(process.env);
+const embeddingProvider = embeddingProviderForEnvironment(env.ENVIRONMENT);
+const embeddingDimension = embeddingDimensions[embeddingProvider];
 const url = new URL(
     /^https?:\/\//.test(env.VECTOR_DB_HOST)
         ? env.VECTOR_DB_HOST
@@ -65,11 +71,15 @@ if (collectionResponse.status !== 404) {
     );
 }
 
+console.log(
+    `Creating Qdrant collection '${datasetsCollection}' with ${embeddingDimension} dimensions (${embeddingProvider} embeddings).`,
+);
+
 const createResponse = await request(`/collections/${datasetsCollection}`, {
     method: "PUT",
     body: JSON.stringify({
         vectors: {
-            size: embeddingDimensions.google,
+            size: embeddingDimension,
             distance: "Cosine",
             on_disk: true,
         },

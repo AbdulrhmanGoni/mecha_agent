@@ -89,6 +89,9 @@ npm run db:init-vector
 npm run models:pull
 ```
 
+`db:init-vector` sizes the Qdrant collection for the selected `ENVIRONMENT`:
+768 dimensions for production (Google embeddings) and 384 otherwise (Ollama).
+
 Then start the Worker with Wrangler:
 
 ```sh
