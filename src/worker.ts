@@ -12,8 +12,8 @@ export default Sentry.withSentry(
   }),
   {
     fetch: app.fetch,
-    async scheduled(_controller, env, ctx) {
-      ctx.waitUntil(runScheduledTasks(env));
+    async scheduled(_controller, env, _ctx) {
+      await runScheduledTasks(env);
     },
   },
 );
