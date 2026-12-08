@@ -7,7 +7,6 @@ export type WorkerEnv = {
   ENVIRONMENT: "development" | "testing" | "production";
   SENTRY_DSN?: string;
   GEMINI_API_KEY?: string;
-  GEMINI_MODEL_NAME?: string;
   VECTOR_DB_HOST?: string;
   VECTOR_DB_PORT?: string;
   VECTOR_DB_API_KEY?: string;
@@ -24,8 +23,6 @@ export type WorkerEnv = {
   OLLAMA_HOST?: string;
   MODEL_NAME?: string;
   EMBEDDING_MODEL_NAME?: string;
-  MAIL_SENDER_HOST?: string;
-  MAIL_SENDER_PORT?: string;
   MAIL_SENDER_USER?: string;
   MAIL_SENDER_PASS?: string;
   MAIL_SENDER_KEY?: string;

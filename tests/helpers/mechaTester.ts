@@ -10,7 +10,6 @@ import { JwtService } from "../../src/services/JwtService.ts";
  */
 initializeEnvVariables({
     ENVIRONMENT: "testing",
-    SERVER_PORT: "8787",
     DB_HOST: "127.0.0.1",
     DB_PORT: "10002",
     DB_NAME: "testing_mecha_agent",

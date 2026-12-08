@@ -6,8 +6,6 @@ export const envSchema = z.object({
 
     GEMINI_API_KEY: z.string().optional(),
 
-    SERVER_PORT: z.coerce.number().default(10000),
-
     DB_PORT: z.coerce.number().optional(),
     DB_HOST: z.string(),
     DB_NAME: z.string(),
@@ -38,8 +36,6 @@ export const envSchema = z.object({
 
     SENTRY_DSN: z.string().optional(),
 
-    MAIL_SENDER_HOST: z.string().optional(),
-    MAIL_SENDER_PORT: z.string().optional(),
     MAIL_SENDER_USER: z.string().optional(),
     MAIL_SENDER_PASS: z.string().optional(),
     MAIL_SENDER_KEY: z.string().optional(),

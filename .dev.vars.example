@@ -67,8 +67,6 @@ OBJECT_STORAGE_ACCESS_TOKEN=
 MAIL_SENDER_USER=
 MAIL_SENDER_PASS=
 MAIL_SENDER_KEY=
-MAIL_SENDER_HOST=
-MAIL_SENDER_PORT=
 
 # --- Subscriptions ----------------------------------------------------------
 

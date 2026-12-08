@@ -59,7 +59,8 @@
       "name": "mecha-agent-server-testing",
       "vars": {
         "ENVIRONMENT": "testing",
-        "SERVER_URL": "http://127.0.0.1:8787"
+        "SERVER_URL": "http://127.0.0.1:8787",
+        "CLIENT_URL": "http://localhost:5173"
       },
       "hyperdrive": [
         {

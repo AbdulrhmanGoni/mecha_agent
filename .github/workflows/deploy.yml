@@ -58,13 +58,13 @@ jobs:
         id: target
         run: |
           if [ "${{ inputs.environment }}" = "production" ]; then
-            echo "command=deploy --env=" >> "$GITHUB_OUTPUT"
+            echo "command=deploy --env=\"\"" >> "$GITHUB_OUTPUT"
           else
             echo "command=deploy --env ${{ inputs.environment }}" >> "$GITHUB_OUTPUT"
           fi
 
-      # Worker secrets are provisioned once per environment with
-      # `npx wrangler secret put <NAME> --env <environment>`.
+      # Production secrets are provisioned with `npx wrangler secret put <NAME>`.
+      # Staging secrets use `npx wrangler secret put <NAME> --env staging`.
       # Deployments only upload code and the non-secret vars from wrangler.jsonc.
       - name: Deploy Worker
         uses: cloudflare/wrangler-action@v3

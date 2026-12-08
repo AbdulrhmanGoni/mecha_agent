@@ -162,3 +162,44 @@ contain local-only placeholders. Never put real credentials in that file.
 
 `npm test` intentionally stays fast: the live Redis tests are skipped there and
 only run as part of `npm run test:e2e`.
+
+## Deployment
+
+The Worker is deployed with Wrangler. Non-secret production values live in the
+top-level `vars` block of `wrangler.jsonc`; the staging values live under
+`env.staging`.
+
+```sh
+# Production
+npm run deploy
+
+# Staging
+npm run deploy:staging
+
+# Build the bundle without publishing
+npm run deploy:dry-run
+```
+
+Provision Worker secrets once per environment. Production uses the top-level
+Worker; staging needs `--env staging`:
+
+```sh
+npx wrangler secret put <NAME>
+npx wrangler secret put <NAME> --env staging
+```
+
+Apply database migrations before deploying code that depends on them:
+
+```sh
+npx dbmate --url "$DATABASE_URL" --no-dump-schema up
+```
+
+To roll back, list the deployed versions and roll back to the previous one:
+
+```sh
+npx wrangler versions list --name mecha-agent-server
+npx wrangler rollback <version-id> --name mecha-agent-server
+```
+
+CI deploys staging on pushes to `main` and production on `v*` tags. The
+workflows are in `.github/workflows/ci-cd.yml` and `.github/workflows/deploy.yml`.
