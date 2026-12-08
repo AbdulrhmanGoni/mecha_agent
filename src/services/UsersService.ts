@@ -141,10 +141,12 @@ export class UsersService {
         });
 
         if (rowCount) {
-            if (oldAvatar) {
-                this.objectStorage.deleteAvatars(oldAvatar);
-            }
             await transaction.commit();
+
+            if (oldAvatar) {
+                await this.objectStorage.deleteAvatars(oldAvatar);
+            }
+
             return true
         }
 

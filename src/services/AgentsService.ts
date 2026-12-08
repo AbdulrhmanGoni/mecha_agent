@@ -126,7 +126,7 @@ export class AgentsService {
         await transaction.commit();
 
         if (deletedAgent.avatar) {
-            this.qStashClient.enqueue(
+            await this.qStashClient.enqueue(
                 "background-tasks",
                 { task: "delete_avatars_from_object_storage" },
                 { delay: 7 }
@@ -172,10 +172,12 @@ export class AgentsService {
         })
 
         if (updateResult.rowCount) {
-            if (oldAvatar) {
-                this.objectStorageService.deleteAvatars(oldAvatar);
-            }
             await transaction.commit();
+
+            if (oldAvatar) {
+                await this.objectStorageService.deleteAvatars(oldAvatar);
+            }
+
             return true
         }
 
