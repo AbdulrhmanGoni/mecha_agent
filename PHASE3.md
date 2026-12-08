@@ -8,21 +8,21 @@ the Deno-only packages and runtime code were removed in the Phase 3D cleanup.
 
 ## Instruction batch cap
 
-- `src/constant/instructions.ts` defines `maxInstructionsPerInsert = 20` and the
-  single user-facing error message.
-- `src/validation/instructions/insertInstructionsInputValidator.ts` rejects an
+- `src/constant/instructions.ts` defines `maxInstructionsPerBatch = 20` and the
+  shared user-facing error message, parameterized by the operation (`insert` or
+  `update`).
+- `src/validation/instructions/insertInstructionsInputValidator.ts` and
+  `src/validation/instructions/updateInstructionsInputValidator.ts` reject an
   array longer than the limit with `413` and
-  `{ error: instructionBatchSizeErrorMessage(n) }` before Zod runs. Empty arrays
-  and malformed bodies keep their existing `400` responses.
-- `src/services/VectorDatabaseService.insert()` throws `RangeError` before any
-  `embedText()` call. The HTTP guard makes this unreachable through the API, but
-  it protects non-HTTP callers (for example a future QStash offload).
+  `{ error: instructionBatchSizeErrorMessage(n, operation) }` before Zod runs.
+  Empty arrays and malformed bodies keep their existing `400` responses.
+- `src/services/VectorDatabaseService.insert()` and
+  `VectorDatabaseService.update()` throw `RangeError` before any retrieval or
+  `embedText()` call. The HTTP guards make this unreachable through the API, but
+  they protect non-HTTP callers (for example a future QStash offload).
 - 20 is a deliberate limit: each instruction is embedded sequentially and
   upserted to Qdrant before the request returns. Offloading remains possible
   later, but it changes the HTTP contract (immediate ack + async failures).
-- The instruction *update* route (`updateInstructionsInputValidator`) is still
-  uncapped and re-embeds every instruction; cap it the same way before accepting
-  larger update batches.
 
 ## Mail template generator + runtime `CLIENT_URL`
 
@@ -54,9 +54,10 @@ the Deno-only packages and runtime code were removed in the Phase 3D cleanup.
 
 `tests/phase3/` is wired into `vitest.config.ts` and `tsconfig.json`.
 
-- `instructionsBatchSize.test.ts` — 20 accepted (`201`), 21 rejected with the
-  exact message, empty/malformed bodies still `400`, and `VectorDatabaseService`
-  rejects an oversized batch without embedding or upserting.
+- `instructionsBatchSize.test.ts` — 20 accepted (`201` insert, `200` update),
+  21 rejected with the exact operation-specific message, empty/malformed bodies
+  still `400`, and `VectorDatabaseService` rejects oversized insert/update
+  batches before retrieving, embedding, or upserting.
 - `mailTemplates.test.ts` — committed `.min.ts` matches a fresh bundle, no
   environment-specific URL is baked in, the logo stays inlined, `CLIENT_URL` and
   OTP substitution work, trailing slashes are normalized, and an unset
@@ -114,6 +115,6 @@ Staging (same day), against `mecha-agent-server-staging`:
 - [x] **D. Remove Deno-only packages and code.** Completed in Phase 3D: the Deno
   entrypoints/adapters, `deno.json`, `deno.lock`, the Deno Docker image, and the
   Deno-only packages were removed. See [`MIGRATION.md`](MIGRATION.md) §3.6.
-- **Instruction *update* route cap.** Updates are still unbounded and re-embed
-  every instruction; apply the same 20-item cap before accepting larger update
-  batches.
+- [x] **Instruction *update* route cap.** `updateInstructionsInputValidator`
+  rejects more than 20 entries with `413`, and `VectorDatabaseService.update`
+  throws `RangeError` before any retrieval or embedding work.

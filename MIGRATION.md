@@ -191,11 +191,12 @@ Completed:
 Implemented on top of the merge in `1e47ada` (details in [`PHASE3.md`](PHASE3.md)):
 
 - **Instruction batch cap (A).** `src/constant/instructions.ts` defines
-  `maxInstructionsPerInsert = 20` and the shared error message.
-  `insertInstructionsInputValidator` rejects oversized batches with `413` before
-  schema parsing, and `VectorDatabaseService.insert` throws `RangeError` for the
-  same limit before any embedding work, so non-HTTP callers cannot embed an
-  unbounded batch either. Empty and malformed batches keep their existing `400`.
+  `maxInstructionsPerBatch = 20` and the shared, operation-specific error
+  message. The insert and update validators reject oversized batches with `413`
+  before schema parsing, and `VectorDatabaseService.insert`/`.update` throw
+  `RangeError` for the same limit before any embedding work, so non-HTTP callers
+  cannot embed an unbounded batch either. Empty and malformed batches keep their
+  existing `400`.
 - **Node mail-template generator (B).** `scripts/bundleHtmlMailsTemplates.ts`
   now runs on Node (`juice` + `@minify-html/node`, `node:fs/promises`, `Buffer`)
   instead of Deno and `@minify-html/deno`. It is exposed as
@@ -295,7 +296,7 @@ update batches.
 | `src/runtime/pgDatabase.ts`                           | Worker Postgres adapter over `pg`.                                                                                                              |
 | `src/runtime/upstashKv.ts`                            | Worker Upstash Redis KV adapter.                                                                                                                |
 | `src/runtime/kvCodec.ts`                              | Legacy-KV-style key/value encoding for Redis.                                                                                                   |
-| `src/constant/instructions.ts`                        | Instruction batch cap (`maxInstructionsPerInsert = 20`) and shared limit message.                                                               |
+| `src/constant/instructions.ts`                        | Instruction batch cap (`maxInstructionsPerBatch = 20`) and shared, operation-specific limit message.                                             |
 | `src/helpers/createOneTimePasswordMail.ts`            | Renders the bundled OTP mail; substitutes `CLIENT_URL` at send time.                                                                            |
 | `scripts/bundleHtmlMailsTemplates.ts`                 | Node mail-template bundler (`juice` + `@minify-html/node`).                                                                                     |
 | `scripts/migration.ts`                                | Runs `dbmate` with the local or environment-supplied database URL.                                                                              |
@@ -308,7 +309,7 @@ update batches.
 | `wrangler.jsonc`                                      | Worker names (`mecha-agent-server`, plus `mecha-agent-server-staging` under `env.staging`), entry, compatibility, cron, and Hyperdrive binding. |
 | `tests/phase1/`                                       | Worker health, pg mapping, lifecycle/scheduled safety.                                                                                          |
 | `tests/phase2/`                                       | KV codec, adapter, live adapter, and service-flow tests.                                                                                        |
-| `tests/phase3/`                                       | Instruction batch cap and mail-template tests.                                                                                                  |
+| `tests/phase3/`                                       | Instruction insert/update batch cap and mail-template tests.                                                                                    |
 | `PHASE0.md` / `PHASE1.md` / `PHASE2.md` / `PHASE3.md` | Detailed phase notes.                                                                                                                           |
 
 ---
@@ -457,9 +458,10 @@ All Phase 3 items are done:
 - [x] Streamed chat completions drained before the request database closes.
 - [x] `kv.enqueue` replaced with QStash for `delete_user_legacy` and scheduled tasks.
 - [x] Worker-specific Mailjet HTTP sender; no raw SMTP in the Worker path.
-- [x] **A. Bulk instruction inserts are capped.** `maxInstructionsPerInsert = 20`
-      is enforced in the insert validator (413 with a clear message) and again in
-      `VectorDatabaseService.insert` (`RangeError` before any embedding work).
+- [x] **A. Bulk instruction inserts and updates are capped.**
+      `maxInstructionsPerBatch = 20` is enforced in both validators (413 with an
+      operation-specific message) and again in `VectorDatabaseService.insert` and
+      `.update` (`RangeError` before any retrieval or embedding work).
       `tests/phase3/instructionsBatchSize.test.ts` covers the boundaries.
 - [x] **B. Mail templating runs on Node with runtime `CLIENT_URL`.** The
       generator uses `node:fs/promises`, `juice`, and `@minify-html/node`, and is
@@ -483,9 +485,10 @@ Phase 3D (§3.6). The Worker uses `WorkerMailsSender`, `@sentry/cloudflare`,
 `pg`, and `UpstashKvStore` instead; `juice` and `@minify-html/node` remain as
 Node devDependencies for the mail-template bundler.
 
-The instruction _update_ route is still unbounded and has the same
-sequential-embedding cost profile as insert; cap it before accepting larger
-update batches.
+The instruction _update_ route shares the same cap:
+`updateInstructionsInputValidator` returns `413` for more than 20 entries, and
+`VectorDatabaseService.update` throws `RangeError` before any retrieval or
+embedding work.
 
 ### 7.2 Phase 4 — Tests + CI (complete)
 
@@ -585,7 +588,7 @@ Cutover is not a code-only step: the production Hyperdrive ID, Upstash credentia
 11. **The runtime is Worker-only.** There is no Deno entrypoint or `node_modules`-installed Deno toolchain. Do not reintroduce Deno-specific globals or `Deno.env` reads; use `initializeEnvVariables()` with Worker bindings.
 12. **`CLIENT_URL` is substituted at send time, not build time.** The committed OTP template keeps its `{APP_URL}` placeholder; leave it in place when regenerating. An unset `CLIENT_URL` leaves the placeholder visible rather than baking a wrong origin.
 13. **Sentry traces are disabled.** `src/worker.ts` sets `tracesSampleRate: 0`; only errors are reported. Adjust deliberately if tracing is needed.
-14. **Workers Paid plan** is part of the locked-in stack. Validate CPU/time limits for long streams; inserts are now bounded at 20 instructions, but updates are still unbounded.
+14. **Workers Paid plan** is part of the locked-in stack. Validate CPU/time limits for long streams; instruction inserts and updates are now both bounded at 20 instructions per request.
 15. **Do not commit local env files or credentials.** `.dev.vars` and `docker/.env.development` are gitignored for a reason.
 
 ---

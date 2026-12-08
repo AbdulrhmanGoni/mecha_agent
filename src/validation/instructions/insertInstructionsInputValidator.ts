@@ -3,7 +3,7 @@ import { validator } from 'hono/validator';
 import schemaParser from "../../helpers/schemaParser.ts";
 import {
     instructionBatchSizeErrorMessage,
-    maxInstructionsPerInsert,
+    maxInstructionsPerBatch,
 } from "../../constant/instructions.ts";
 
 const instructionInputSchema = z.object({
@@ -14,9 +14,9 @@ const instructionInputSchema = z.object({
 const insertInstructionsInputValidator = validator('json', (value, c) => {
     // Reject oversized batches before schema parsing so the client gets a
     // clear payload-too-large response instead of a generic validation error.
-    if (Array.isArray(value) && value.length > maxInstructionsPerInsert) {
+    if (Array.isArray(value) && value.length > maxInstructionsPerBatch) {
         return c.json(
-            { error: instructionBatchSizeErrorMessage(value.length) },
+            { error: instructionBatchSizeErrorMessage(value.length, "insert") },
             413,
         );
     }

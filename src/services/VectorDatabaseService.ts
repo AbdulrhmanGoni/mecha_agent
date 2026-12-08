@@ -5,7 +5,7 @@ import embedInstructionFormat from "../helpers/embedInstructionFormat.ts";
 import { datasetsCollection } from "../constant/vectorDB.ts";
 import {
     instructionBatchSizeErrorMessage,
-    maxInstructionsPerInsert,
+    maxInstructionsPerBatch,
 } from "../constant/instructions.ts";
 
 export class VectorDatabaseService {
@@ -22,8 +22,8 @@ export class VectorDatabaseService {
         // Defense in depth: the HTTP validator rejects oversized batches, but
         // other callers (for example a future QStash offload) must not be able
         // to embed an unbounded number of instructions in one request either.
-        if (instructions.length > maxInstructionsPerInsert) {
-            throw new RangeError(instructionBatchSizeErrorMessage(instructions.length));
+        if (instructions.length > maxInstructionsPerBatch) {
+            throw new RangeError(instructionBatchSizeErrorMessage(instructions.length, "insert"));
         }
 
         const points = new Array<Schemas["PointStruct"]>(instructions.length)
@@ -105,6 +105,13 @@ export class VectorDatabaseService {
     }
 
     async update(instructions: UpdateInstructionInput[]) {
+        // Defense in depth: the HTTP validator rejects oversized batches, but
+        // non-HTTP callers must not be able to re-embed an unbounded number of
+        // instructions in one request either.
+        if (instructions.length > maxInstructionsPerBatch) {
+            throw new RangeError(instructionBatchSizeErrorMessage(instructions.length, "update"));
+        }
+
         type UpdatePreparation = { ids: Array<string>, updateDataMap: Record<string, Omit<UpdateInstructionInput, "id">> }
         const updateData = instructions.reduce<UpdatePreparation>((updateData, instruction, i) => {
             const { id, ...instructionData } = instruction
