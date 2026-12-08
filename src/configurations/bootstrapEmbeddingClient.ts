@@ -3,6 +3,7 @@ import { GoogleGenAI } from "@google/genai";
 import parsedEnvVariables from "./parseEnvironmentVariables.ts";
 import { GoogleEmbeddingClient } from "./googleEmbeddingsClient.ts";
 import { OllamaEmbeddingClient } from "./ollamaEmbeddingsClient.ts";
+import { getTestingClientFactory } from "./testingClients.ts";
 
 export async function bootstrapEmbeddingClient() {
     let embeddingClient: EmbeddingClientInterface;
@@ -25,8 +26,15 @@ export async function bootstrapEmbeddingClient() {
         }
 
         case "testing": {
-            const { MockEmbeddingClient } = await import("../../tests/mock/configs/mockEmbeddingClient.ts")
-            embeddingClient = new MockEmbeddingClient();
+            const testingClientFactory = getTestingClientFactory();
+
+            if (!testingClientFactory) {
+                throw new Error(
+                    "Testing mocks are not configured. Start the Worker with the testing entrypoint.",
+                );
+            }
+
+            embeddingClient = testingClientFactory.createEmbeddingClient();
             break;
         }
 

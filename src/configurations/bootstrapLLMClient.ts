@@ -3,6 +3,7 @@ import parsedEnvVariables from "./parseEnvironmentVariables.ts";
 import { OllamaLLMClient } from "./ollamaLLMClient.ts";
 import { GoogleGenAI } from "@google/genai";
 import { GoogleLLMClient } from "./googleLLMClient.ts";
+import { getTestingClientFactory } from "./testingClients.ts";
 
 export async function bootstrapLLMClient(
     onStreamCompletion?: (completion: Promise<void>) => void,
@@ -27,8 +28,15 @@ export async function bootstrapLLMClient(
         }
 
         case "testing": {
-            const { MockLLMClient } = await import("../../tests/mock/configs/mockLLMClient.ts")
-            llmClient = new MockLLMClient(onStreamCompletion);
+            const testingClientFactory = getTestingClientFactory();
+
+            if (!testingClientFactory) {
+                throw new Error(
+                    "Testing mocks are not configured. Start the Worker with the testing entrypoint.",
+                );
+            }
+
+            llmClient = testingClientFactory.createLLMClient(onStreamCompletion);
             break;
         }
 

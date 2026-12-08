@@ -57,6 +57,7 @@
     },
     "testing": {
       "name": "mecha-agent-server-testing",
+      "main": "src/worker/testing.ts",
       "vars": {
         "ENVIRONMENT": "testing",
         "SERVER_URL": "http://127.0.0.1:8787",
