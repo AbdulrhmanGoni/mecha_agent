@@ -17,13 +17,7 @@ export class GuardService {
         private readonly jwtService: JwtService,
         private readonly kv: KVStore,
         private readonly apiKeysService: ApiKeysService,
-    ) {
-        if (parsedEnvVariables.ENVIRONMENT === "production") {
-            if (!parsedEnvVariables.METRICS_SCRAPPER_TOKEN) {
-                throw new Error("METRICS_SCRAPPER_TOKEN is not set in production environment");
-            }
-        }
-    }
+    ) { }
 
     guardRoute({ permissions, sudoOnly }: GuardRouteOptions): MiddlewareHandler {
         return async (c, next) => {

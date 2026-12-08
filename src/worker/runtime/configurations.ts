@@ -33,6 +33,7 @@ export async function bootstrapWorkerConfigurations(
             "UPSTASH_REDIS_REST_URL",
             "UPSTASH_REDIS_REST_TOKEN",
             "VECTOR_DB_HOST",
+            "VECTOR_DB_API_KEY",
             "OBJECT_STORAGE_ACCESS_TOKEN",
             "MAIL_SENDER_USER",
             "MAIL_SENDER_PASS",
