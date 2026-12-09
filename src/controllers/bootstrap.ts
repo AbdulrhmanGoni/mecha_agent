@@ -13,13 +13,11 @@ import { ChatsService } from "../services/ChatsService.ts";
 import { InstructionsService } from "../services/InstructionsService.ts";
 import { ObjectStorageService } from "../services/ObjectStorageService.ts";
 import { DatasetsService } from "../services/DatasetsService.ts";
-import { MetricsController } from "./MetricsController.ts";
 import { SubscriptionsController } from "./SubscriptionsController.ts";
 import { SubscriptionsService } from "../services/SubscriptionsService.ts";
 import { BackgroundTasksController } from "./BackgroundTasksController.ts";
 import { BackgroundTasksService } from "../services/BackgroundTasksService.ts";
 import { QStashClient } from "../configurations/qStashClient.ts";
-import type { KVStore } from "../runtime/contracts.ts";
 
 type controllersDependencies = {
     services: {
@@ -35,7 +33,6 @@ type controllersDependencies = {
         backgroundTasksService: BackgroundTasksService;
     };
     configs: {
-        kvStoreClient: KVStore;
         qStashClient: QStashClient;
     };
 }
@@ -69,8 +66,6 @@ export default function bootstrapControllers(dependencies: controllersDependenci
         dependencies.services.authService
     );
 
-    const metricsController = new MetricsController(dependencies.configs.kvStoreClient)
-
     const subscriptionsController = new SubscriptionsController(
         dependencies.services.subscriptionsService,
     );
@@ -88,7 +83,6 @@ export default function bootstrapControllers(dependencies: controllersDependenci
         datasetsController,
         apiKeysController,
         authController,
-        metricsController,
         subscriptionsController,
         backgroundTasksController,
     }

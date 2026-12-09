@@ -40,8 +40,6 @@ export const envSchema = z.object({
     MAIL_SENDER_PASS: z.string().optional(),
     MAIL_SENDER_KEY: z.string().optional(),
 
-    METRICS_SCRAPPER_TOKEN: z.string().optional(),
-
     QSTASH_URL: z.string().default(""),
     QSTASH_TOKEN: z.string().default(""),
     SERVER_URL: z.string().default(""),

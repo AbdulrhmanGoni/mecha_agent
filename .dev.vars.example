@@ -79,4 +79,3 @@ CANCEL_SUBSCRIPTION_REDIRECT_URL=
 # --- Observability ----------------------------------------------------------
 
 SENTRY_DSN=
-METRICS_SCRAPPER_TOKEN=

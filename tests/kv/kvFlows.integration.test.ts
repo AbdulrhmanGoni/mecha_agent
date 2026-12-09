@@ -6,8 +6,6 @@ import { AuthService } from "../../src/services/AuthService.ts";
 import { BackgroundTasksService } from "../../src/services/BackgroundTasksService.ts";
 import { AgentsService } from "../../src/services/AgentsService.ts";
 import { SubscriptionsService } from "../../src/services/SubscriptionsService.ts";
-import { MetricsController } from "../../src/controllers/MetricsController.ts";
-import { MetricsMiddleware } from "../../src/middlewares/MetricsMiddleware.ts";
 import { InferencesMiddleware } from "../../src/middlewares/InferencesMiddleware.ts";
 import { PasswordHasher } from "../../src/helpers/passwordHasher.ts";
 import { plans } from "../../src/constant/plans.ts";
@@ -84,11 +82,6 @@ describe.skipIf(!store)("KV-backed service flows", () => {
         const cleanup = store.atomic();
         for (const key of keys) {
             cleanup.delete(key);
-        }
-        for await (const entry of store.list({ prefix: ["total_http_requests"] })) {
-            if (String(entry.key[1]).includes(runId)) {
-                cleanup.delete(entry.key);
-            }
         }
         await cleanup.commit();
 
@@ -261,62 +254,6 @@ describe.skipIf(!store)("KV-backed service flows", () => {
         expect((await app.request("/failed", { method: "POST" })).status).toBe(503);
         expect((await store!.get<bigint>(inferencesKey)).value).toBe(0n);
         expect(seen).toEqual(["infer", "skipped", "failed"]);
-    }, 30_000);
-
-    it("records traffic metrics in KV and renders them as Prometheus text", async () => {
-        const latencyBefore = await store!.getMany<bigint>(
-            [0.3, 0.6, 1, 1.5, 2, 3, 5, Infinity].map((range) => [
-                "http_requests_latencies",
-                range,
-            ]),
-        );
-        const latencySumBefore = latencyBefore.reduce(
-            (sum, entry) => sum + (entry.value ?? 0n),
-            0n,
-        );
-
-        const app = new Hono();
-        const middleware = new MetricsMiddleware(store!);
-        const controller = new MetricsController(store!);
-
-        app.use("*", (c, next) => middleware.collectTrafficMetrics(c, next));
-        app.get(`/api/kv-metrics/${runId}`, (c) => c.json({ ok: true }));
-        app.get("/api/metrics/traffic", (c) => controller.exposeTrafficMetrics(c));
-
-        expect((await app.request(`/api/kv-metrics/${runId}`)).status).toBe(200);
-
-        const metricKey = JSON.stringify([
-            "total_http_requests",
-            `/api/kv-metrics/${runId}`,
-            "GET",
-            200,
-        ]);
-        expect((await store!.get<bigint>(JSON.parse(metricKey))).value).toBe(1n);
-
-        const latencyAfter = await store!.getMany<bigint>(
-            [0.3, 0.6, 1, 1.5, 2, 3, 5, Infinity].map((range) => [
-                "http_requests_latencies",
-                range,
-            ]),
-        );
-        const latencySumAfter = latencyAfter.reduce(
-            (sum, entry) => sum + (entry.value ?? 0n),
-            0n,
-        );
-        expect(latencySumAfter - latencySumBefore).toBe(1n);
-
-        const rendered = await app.request("/api/metrics/traffic");
-        const text = await rendered.text();
-        expect(text).toContain(
-            `total_http_requests{path="/api/kv-metrics/${runId}", method="GET", status="200"} 1`,
-        );
-        expect(text).toContain('http_requests_latencies_bucket{le="+Inf"}');
-
-        const metricPaths: string[] = [];
-        for await (const entry of store!.list({ prefix: ["total_http_requests"] })) {
-            metricPaths.push(String(entry.key[1]));
-        }
-        expect(metricPaths).not.toContain("/api/metrics/traffic");
     }, 30_000);
 
     it("resolves Stripe customers and subscriptions from KV", async () => {

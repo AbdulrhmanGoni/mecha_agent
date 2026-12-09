@@ -2,7 +2,6 @@ import { bearerAuth } from "hono/bearer-auth";
 import { JwtService } from "./JwtService.ts";
 import type { KVStore } from "../runtime/contracts.ts";
 import apiKeysResponseMessages from "../constant/response-messages/apiKeysResponsesMessages.ts";
-import parsedEnvVariables from "../configurations/parseEnvironmentVariables.ts";
 import { Context } from "hono";
 import { MiddlewareHandler, Next } from "hono/types";
 import { ApiKeysService } from "./ApiKeysService.ts";
@@ -80,23 +79,6 @@ export class GuardService {
                 ),
             },
         })(c, next)
-    }
-
-    guardMetricsRoute() {
-        if (parsedEnvVariables.ENVIRONMENT === "production") {
-            return bearerAuth({
-                verifyToken: (token) => {
-                    return token === parsedEnvVariables.METRICS_SCRAPPER_TOKEN
-                },
-                noAuthenticationHeaderMessage: { error: "Authentication header is missing" },
-                invalidAuthenticationHeaderMessage: { error: "Invalid authentication header" },
-                invalidTokenMessage: (c) => (
-                    { error: c.get("auth-error-message") || "You are unauthorized" }
-                ),
-            })
-        }
-
-        return (_c: Context, next: Next) => next()
     }
 
     async publicAgentCheck(c: Context, next: Next) {

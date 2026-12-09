@@ -27,7 +27,6 @@ export async function buildWorkerApp(
         const controllers = bootstrapControllers({
             services,
             configs: {
-                kvStoreClient: configurations.kvStoreClient,
                 qStashClient: configurations.qStashClient,
             },
         });

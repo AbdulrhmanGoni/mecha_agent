@@ -36,8 +36,8 @@ runtime through Wrangler, and all tooling runs on Node.
 
 ##### [Docker](https://www.docker.com/)
 
-The platform for running the Postgres, Qdrant, Redis, QStash, and observability
-containers. Install it from [here](https://docs.docker.com/desktop/).
+The platform for running the Postgres, Qdrant, Redis, and QStash containers.
+Install it from [here](https://docs.docker.com/desktop/).
 
 ##### [Ollama](https://ollama.com/)
 
@@ -108,13 +108,10 @@ Redis                 http://localhost:6379
 Redis REST proxy      http://localhost:8079
 QStash                http://localhost:6666
 Ollama (host)         http://localhost:11434
-Prometheus            http://localhost:9090
-Grafana               http://localhost:4444
 ```
 
-Wrangler hot-reloads the Worker when files under `src` change. Prometheus and
-the Stripe CLI run in Docker and reach the host Worker through
-`host.docker.internal`.
+Wrangler hot-reloads the Worker when files under `src` change. The Stripe CLI
+runs in Docker and reaches the host Worker through `host.docker.internal`.
 
 To stop the Docker services:
 
