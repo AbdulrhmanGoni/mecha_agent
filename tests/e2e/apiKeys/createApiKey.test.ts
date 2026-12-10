@@ -136,8 +136,6 @@ export default function createApiKeyTests({ db }: { db: TestDatabase }) {
                 })
                 .send()
 
-            const res = await response.json<{ error: string }>();
-
             expect(response.object.status).toBe(400);
         });
 
@@ -150,8 +148,6 @@ export default function createApiKeyTests({ db }: { db: TestDatabase }) {
                     maxAgeInDays: 10,
                 })
                 .send()
-
-            const res = await response.json<{ error: string }>();
 
             expect(response.object.status).toBe(400);
         });
@@ -166,8 +162,6 @@ export default function createApiKeyTests({ db }: { db: TestDatabase }) {
                     maxAgeInDays: 10,
                 })
                 .send()
-
-            const res = await response.json<{ error: string }>();
 
             expect(response.object.status).toBe(400);
         });

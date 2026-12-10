@@ -1,17 +1,9 @@
 import z from "zod";
-import { parseEnvironmentVariables } from "../helpers/parseEnvironmentVariables.ts";
 
 export const envSchema = z.object({
     ENVIRONMENT: z.enum(["testing", "production", "development"]),
 
     GEMINI_API_KEY: z.string().optional(),
-
-    DB_PORT: z.coerce.number().optional(),
-    DB_HOST: z.string(),
-    DB_NAME: z.string(),
-    DB_USERNAME: z.string(),
-    DB_PASSWORD: z.string(),
-    DB_REQUIRE_SSL_MODE: z.string().optional(),
 
     VECTOR_DB_PORT: z.coerce.number().optional(),
     VECTOR_DB_HOST: z.string(),
@@ -34,8 +26,6 @@ export const envSchema = z.object({
     SUCCESSFUL_SUBSCRIPTION_REDIRECT_URL: z.string().optional(),
     CANCEL_SUBSCRIPTION_REDIRECT_URL: z.string().optional(),
 
-    SENTRY_DSN: z.string().optional(),
-
     MAIL_SENDER_USER: z.string().optional(),
     MAIL_SENDER_PASS: z.string().optional(),
     MAIL_SENDER_KEY: z.string().optional(),
@@ -51,6 +41,21 @@ export type EnvironmentVariables = z.infer<typeof envSchema>;
 
 let source: Record<string, string | undefined> | undefined;
 let cached: EnvironmentVariables | undefined;
+
+function parseEnvironmentVariables(
+    values: Record<string, string | undefined>,
+): EnvironmentVariables {
+    const vars: Record<string, string | undefined> = {};
+
+    for (const key in envSchema.shape) {
+        const value = values[key];
+        // Treat an empty value the same as an unset variable so optional
+        // fields fall back to their defaults instead of becoming "" or 0.
+        vars[key] = value === "" ? undefined : value;
+    }
+
+    return envSchema.parse(vars);
+}
 
 /**
  * Seeds the environment snapshot for the current isolate.
@@ -72,7 +77,7 @@ export function getEnvVariables(): EnvironmentVariables {
         );
     }
 
-    cached ??= parseEnvironmentVariables(envSchema, source);
+    cached ??= parseEnvironmentVariables(source);
 
     return cached;
 }
@@ -89,18 +94,6 @@ export function resetEnvVariablesForTests(): void {
 export const parsedEnvVariables = new Proxy({} as EnvironmentVariables, {
     get(_target, property) {
         return getEnvVariables()[property as keyof EnvironmentVariables];
-    },
-    has(_target, property) {
-        return property in getEnvVariables();
-    },
-    ownKeys() {
-        return Reflect.ownKeys(getEnvVariables());
-    },
-    getOwnPropertyDescriptor(_target, property) {
-        return Object.getOwnPropertyDescriptor(
-            getEnvVariables(),
-            property,
-        );
     },
 });
 

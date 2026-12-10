@@ -7,6 +7,7 @@ import type { Redis } from "@upstash/redis";
 import type {
     DatabaseClient,
     MailsSender,
+    PaymentGatewayClient,
 } from "../runtime/contracts.ts";
 import { ApiKeysService } from "./ApiKeysService.ts";
 import { JwtService } from "./JwtService.ts";
@@ -19,7 +20,6 @@ import { DatasetsService } from "./DatasetsService.ts";
 import { UsersService } from "./UsersService.ts";
 import { SubscriptionsService } from "./SubscriptionsService.ts";
 import { BackgroundTasksService } from "./BackgroundTasksService.ts";
-import { StripePaymentGatewayClient } from "../configurations/stripePaymentGatewayClient.ts";
 import { UTApi } from "uploadthing/server";
 import { QStashClient } from "../configurations/qStashClient.ts";
 
@@ -30,7 +30,7 @@ type ServicesDependencies = {
     llmClient: LLMClientInterface;
     utApi: UTApi;
     redis: Redis;
-    stripePaymentGatewayClient: StripePaymentGatewayClient;
+    stripePaymentGatewayClient: PaymentGatewayClient;
     qStashClient: QStashClient;
     mailsSender: MailsSender;
 }

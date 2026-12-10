@@ -1,39 +1,37 @@
-import type { Redis } from "@upstash/redis";
 import type Stripe from "stripe";
-import { StripePaymentGatewayClient } from "./stripePaymentGatewayClient.ts";
+import type { PaymentGatewayClient } from "../runtime/contracts.ts";
 
-export class MockPaymentGatewayClient extends StripePaymentGatewayClient {
-    constructor(private _stripe: Stripe, private _redis: Redis) {
-        super(_stripe, _redis)
+export class MockPaymentGatewayClient implements PaymentGatewayClient {
+    getCustomerId(_userEmail: string) {
+        return Promise.resolve("Customer Id");
     }
 
-    override getCustomerId(_userEmail: string) {
-        return Promise.resolve("Customer Id")
+    updateSubscriptionCancelationAtEnd(
+        _subscriptionId: string,
+        _value: boolean,
+    ) {
+        return Promise.resolve(true);
     }
 
-    override updateSubscriptionCancelationAtEnd(_subscriptionId: string, _value: boolean) {
-        return Promise.resolve(true)
+    verifyCheckoutSession(_sessionId: string) {
+        return Promise.resolve(true);
     }
 
-    override verifyCheckoutSession(_sessionId: string) {
-        return Promise.resolve(true)
+    syncCustomerSubscription(_customerId: string) {
+        return Promise.resolve({ status: "none" as const });
     }
 
-    override syncCustomerSubscription(_customerId: string) {
-        return Promise.resolve({ status: "none" })
+    processEvent(_event: Stripe.Event) {
+        return Promise.resolve({ status: "none" as const });
     }
 
-    override processEvent(_event: Stripe.Event) {
-        return Promise.resolve({ status: "none" })
-    }
-
-    override createSubscriptionSession(_userEmail: string, _plan: Plan) {
+    createSubscriptionSession(_customerId: string, _plan: Plan) {
         return Promise.resolve({
             url: "http://localhost/checkout",
-        })
+        });
     }
 
-    override verifyWebhookSigning(_body: string, _signature: string) {
-        return Promise.resolve({} as any)
+    verifyWebhookSigning(_body: string, _signature: string) {
+        return Promise.resolve({} as Stripe.Event);
     }
 }

@@ -93,7 +93,7 @@ export async function bootstrapWorkerConfigurations(
         embeddingClient,
         utApi,
         redis,
-        stripePaymentGatewayClient: bootstrapPaymentGatewayClient(redis),
+        stripePaymentGatewayClient: bootstrapPaymentGatewayClient(),
         qStashClient: createQStashClient(),
         mailsSender: new WorkerMailsSender(),
     };

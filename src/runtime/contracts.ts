@@ -5,6 +5,8 @@
  * implementations, which keeps the services testable outside the Worker.
  */
 
+import type Stripe from "stripe";
+
 export type QueryObjectOptions = {
     text: string;
     args?: unknown[];
@@ -32,4 +34,24 @@ export interface DatabaseClient {
 
 export interface MailsSender {
     send(options: SendMailOptions): Promise<boolean>;
+}
+
+export interface PaymentGatewayClient {
+    getCustomerId(userEmail: string): Promise<string>;
+    createSubscriptionSession(
+        customerId: string,
+        plan: Plan,
+    ): Promise<{ url: string | null }>;
+    updateSubscriptionCancelationAtEnd(
+        subscriptionId: string,
+        value: boolean,
+    ): Promise<boolean>;
+    verifyWebhookSigning(body: string, signature: string): Promise<Stripe.Event>;
+    verifyCheckoutSession(sessionId: string): Promise<boolean>;
+    syncCustomerSubscription(
+        customerId: string,
+    ): Promise<CustomerSubscription | { status: "none" }>;
+    processEvent(
+        event: Stripe.Event,
+    ): Promise<CustomerSubscription | { status: "none" } | undefined>;
 }

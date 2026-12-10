@@ -98,7 +98,6 @@ export default function bootstrapRoutes(dependencies: RoutesDependencies) {
     api.route('/datasets', datasetsRoutes);
     api.route('/subscriptions', subscriptionsRoutes);
     api.route('/background-tasks', backgroundTasksRoutes);
-    api.get('/health-check', (c) => c.body("The server is up and running", 200));
 
     const app = new Hono().route("/api", api);
 

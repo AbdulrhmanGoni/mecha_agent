@@ -10,11 +10,6 @@ import { JwtService } from "../../src/services/JwtService.ts";
  */
 initializeEnvVariables({
     ENVIRONMENT: "testing",
-    DB_HOST: "127.0.0.1",
-    DB_PORT: "10002",
-    DB_NAME: "testing_mecha_agent",
-    DB_USERNAME: "testing-username",
-    DB_PASSWORD: "testing-password",
     VECTOR_DB_HOST: "127.0.0.1",
     VECTOR_DB_PORT: "10003",
     JWT_SECRET_KEY: "any-random-JWT_SECRET_KEY",

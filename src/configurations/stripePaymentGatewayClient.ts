@@ -1,9 +1,10 @@
 import type { Redis } from "@upstash/redis";
 import type Stripe from "stripe";
 import parsedEnvVariables from "./parseEnvironmentVariables.ts";
+import type { PaymentGatewayClient } from "../runtime/contracts.ts";
 import { stripeCustomerKey, stripeSubscriptionKey } from "../runtime/kvKeys.ts";
 
-export class StripePaymentGatewayClient {
+export class StripePaymentGatewayClient implements PaymentGatewayClient {
     constructor(private stripe: Stripe, private redis: Redis) {
         if (parsedEnvVariables.ENVIRONMENT === "production") {
             if (!parsedEnvVariables.PRO_SUBSCRIPTION_PRICE_ID) {
@@ -89,7 +90,7 @@ export class StripePaymentGatewayClient {
         const customerSubscriptionKey = stripeSubscriptionKey(customerId);
 
         if (!subscription) {
-            const subData = { status: "none" };
+            const subData: { status: "none" } = { status: "none" };
             await this.redis.set(customerSubscriptionKey, subData);
             return subData;
         }

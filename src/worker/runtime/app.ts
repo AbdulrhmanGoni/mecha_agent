@@ -17,7 +17,6 @@ export async function buildWorkerApp(
         const middlewares = bootstrapMiddlewares({
             configs: {
                 redis: configurations.redis,
-                databaseClient: configurations.databaseClient,
             },
             services: {
                 subscriptionsService: services.subscriptionsService,

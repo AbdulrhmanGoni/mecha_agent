@@ -29,8 +29,8 @@ QSTASH_NEXT_SIGNING_KEY=sig_5ZB6DVzB1wjE8S6rZ7eenA8Pdnhs
 
 # --- Database / vector database --------------------------------------------
 
-# The Worker derives DB_* from the Hyperdrive connection string. In local
-# development Wrangler uses `localConnectionString` from wrangler.jsonc.
+# Postgres is reached through the HYPERDRIVE binding. In local development
+# Wrangler uses `localConnectionString` from wrangler.jsonc.
 VECTOR_DB_HOST=localhost
 VECTOR_DB_PORT=6333
 VECTOR_DB_API_KEY=

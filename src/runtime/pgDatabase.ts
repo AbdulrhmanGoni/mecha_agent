@@ -118,12 +118,8 @@ class PgTransaction implements DatabaseTransaction {
             throw new Error(`Transaction '${this.name}' cannot be started`);
         }
 
-        try {
-            await this.client.query("BEGIN");
-            this.active = true;
-        } catch (error) {
-            throw error;
-        }
+        await this.client.query("BEGIN");
+        this.active = true;
     }
 
     async queryObject<T>(

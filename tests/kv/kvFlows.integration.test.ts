@@ -47,10 +47,6 @@ describe.skipIf(!redis)("Redis-backed service flows", () => {
     beforeAll(() => {
         initializeEnvVariables({
             ENVIRONMENT: "testing",
-            DB_HOST: "localhost",
-            DB_NAME: "mecha_agent",
-            DB_USERNAME: "mecha_agent",
-            DB_PASSWORD: "mecha_agent",
             VECTOR_DB_HOST: "localhost",
             JWT_SECRET_KEY: "kv-test-secret",
         });

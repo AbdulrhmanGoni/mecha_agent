@@ -21,17 +21,13 @@ const proxyToApplication = async (
 
   try {
     const application = await buildWorkerApp(c.env, lifecycle);
-    const response = await application.fetch(
+    return await application.fetch(
       c.req.raw,
       c.env,
       c.executionCtx as unknown as ExecutionContext,
     );
-
+  } finally {
     c.executionCtx.waitUntil(lifecycle.close());
-    return response;
-  } catch (error) {
-    c.executionCtx.waitUntil(lifecycle.close());
-    throw error;
   }
 };
 

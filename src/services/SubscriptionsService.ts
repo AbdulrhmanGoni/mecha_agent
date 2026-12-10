@@ -1,11 +1,11 @@
 import type { Redis } from "@upstash/redis";
-import { StripePaymentGatewayClient } from "../configurations/stripePaymentGatewayClient.ts";
 import type Stripe from "stripe";
+import type { PaymentGatewayClient } from "../runtime/contracts.ts";
 import { stripeCustomerKey, stripeSubscriptionKey } from "../runtime/kvKeys.ts";
 
 export class SubscriptionsService {
     constructor(
-        private stripePaymentGatewayClient: StripePaymentGatewayClient,
+        private stripePaymentGatewayClient: PaymentGatewayClient,
         private redis: Redis,
     ) { }
 
