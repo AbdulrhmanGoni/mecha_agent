@@ -3,9 +3,9 @@ import { EmbeddingService } from "./EmbeddingService.ts";
 import { VectorDatabaseService } from "./VectorDatabaseService.ts";
 import { InstructionsService } from "./InstructionsService.ts";
 import { LLMService } from "./LLMService.ts";
+import type { Redis } from "@upstash/redis";
 import type {
     DatabaseClient,
-    KVStore,
     MailsSender,
 } from "../runtime/contracts.ts";
 import { ApiKeysService } from "./ApiKeysService.ts";
@@ -29,7 +29,7 @@ type ServicesDependencies = {
     embeddingClient: EmbeddingClientInterface;
     llmClient: LLMClientInterface;
     utApi: UTApi;
-    kvStoreClient: KVStore;
+    redis: Redis;
     stripePaymentGatewayClient: StripePaymentGatewayClient;
     qStashClient: QStashClient;
     mailsSender: MailsSender;
@@ -48,7 +48,7 @@ export async function bootstrapServices(dependencies: ServicesDependencies) {
 
     const subscriptionsService = new SubscriptionsService(
         dependencies.stripePaymentGatewayClient,
-        dependencies.kvStoreClient,
+        dependencies.redis,
     );
 
     const jwtService = new JwtService();
@@ -57,7 +57,7 @@ export async function bootstrapServices(dependencies: ServicesDependencies) {
     const usersService = new UsersService(
         dependencies.databaseClient,
         objectStorageService,
-        dependencies.kvStoreClient,
+        dependencies.redis,
         subscriptionsService,
         dependencies.qStashClient,
     );
@@ -66,14 +66,14 @@ export async function bootstrapServices(dependencies: ServicesDependencies) {
 
     const apiKeysService = new ApiKeysService(dependencies.databaseClient);
 
-    const authService = new AuthService(usersService, dependencies.mailsSender, dependencies.kvStoreClient);
+    const authService = new AuthService(usersService, dependencies.mailsSender, dependencies.redis);
 
-    const guardService = new GuardService(jwtService, dependencies.kvStoreClient, apiKeysService);
+    const guardService = new GuardService(jwtService, dependencies.redis, apiKeysService);
 
     const agentsService = new AgentsService(
         dependencies.databaseClient,
         objectStorageService,
-        dependencies.kvStoreClient,
+        dependencies.redis,
         subscriptionsService,
         dependencies.qStashClient,
     );
@@ -81,12 +81,11 @@ export async function bootstrapServices(dependencies: ServicesDependencies) {
     const datasetsService = new DatasetsService(
         dependencies.databaseClient,
         instructionsService,
-        dependencies.kvStoreClient,
         dependencies.qStashClient,
     );
 
     const backgroundTasksService = new BackgroundTasksService(
-        dependencies.kvStoreClient,
+        dependencies.redis,
         dependencies.databaseClient,
         instructionsService,
         objectStorageService,

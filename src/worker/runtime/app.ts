@@ -16,7 +16,7 @@ export async function buildWorkerApp(
 
         const middlewares = bootstrapMiddlewares({
             configs: {
-                kvStoreClient: configurations.kvStoreClient,
+                redis: configurations.redis,
                 databaseClient: configurations.databaseClient,
             },
             services: {

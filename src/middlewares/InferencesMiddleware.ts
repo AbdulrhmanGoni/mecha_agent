@@ -1,24 +1,28 @@
+import type { Redis } from "@upstash/redis";
 import { Context, Next } from "hono";
 import chatsResponsesMessages from "../constant/response-messages/chatsResponsesMessages.ts";
 import { plans } from "../constant/plans.ts";
 import { SubscriptionsService } from "../services/SubscriptionsService.ts";
-import type { KVStore } from "../runtime/contracts.ts";
+import {
+    getTodayInferenceCount,
+    incrementTodayInference,
+} from "../runtime/inferences.ts";
 
 export class InferencesMiddleware {
     constructor(
-        private kvStoreClient: KVStore,
-        private subscriptionsService: SubscriptionsService
+        private readonly redis: Redis,
+        private readonly subscriptionsService: SubscriptionsService
     ) { }
 
     async trackInferences(c: Context<{ Variables: { userEmail: string, apiKeyId: string, noInference: boolean } }, never, never>, next: Next) {
         const userEmail = c.get("userEmail");
+        const currentInferences = await getTodayInferenceCount(this.redis, userEmail);
 
-        const inferencesRecord = await this.kvStoreClient.get<bigint>(["inferences", userEmail]);
-        if (inferencesRecord.value) {
+        if (currentInferences > 0) {
             const subscription = await this.subscriptionsService.getUserSubscriptionData(userEmail);
             const userPlan = plans.find((p) => p.planName === subscription?.planName) || plans[0];
 
-            if (inferencesRecord.value >= userPlan.maxInferencesPerDay) {
+            if (currentInferences >= userPlan.maxInferencesPerDay) {
                 return c.json({ error: chatsResponsesMessages.inferencesLimitReached }, 429)
             }
         }
@@ -33,9 +37,6 @@ export class InferencesMiddleware {
             return
         }
 
-        await this.kvStoreClient
-            .atomic()
-            .sum(inferencesRecord.key, 1n)
-            .commit();
+        await incrementTodayInference(this.redis, userEmail);
     };
 }

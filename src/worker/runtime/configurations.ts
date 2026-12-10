@@ -1,3 +1,4 @@
+import { Redis } from "@upstash/redis";
 import { QdrantClient } from "qdrant";
 import { UTApi } from "uploadthing/server";
 import { bootstrapEmbeddingClient } from "../../configurations/bootstrapEmbeddingClient.ts";
@@ -6,7 +7,6 @@ import { bootstrapPaymentGatewayClient } from "../../configurations/bootstrapPay
 import { createQStashClient } from "../../configurations/qStashClient.ts";
 import parsedEnvVariables from "../../configurations/parseEnvironmentVariables.ts";
 import { PgDatabaseClient } from "../../runtime/pgDatabase.ts";
-import { UpstashKvStore } from "../../runtime/upstashKv.ts";
 import type { WorkerEnv } from "../env.ts";
 import { initializeWorkerEnv } from "./env.ts";
 import type { WorkerRequestLifecycle } from "./lifecycle.ts";
@@ -82,7 +82,7 @@ export async function bootstrapWorkerConfigurations(
 
     const databaseClient = new PgDatabaseClient(connectionString);
     lifecycle.setDatabaseClient(databaseClient);
-    const kvStoreClient = UpstashKvStore.fromConfig(redisUrl, redisToken);
+    const redis = new Redis({ url: redisUrl, token: redisToken });
 
     await databaseClient.connect();
 
@@ -92,8 +92,8 @@ export async function bootstrapWorkerConfigurations(
         llmClient,
         embeddingClient,
         utApi,
-        kvStoreClient,
-        stripePaymentGatewayClient: bootstrapPaymentGatewayClient(kvStoreClient),
+        redis,
+        stripePaymentGatewayClient: bootstrapPaymentGatewayClient(redis),
         qStashClient: createQStashClient(),
         mailsSender: new WorkerMailsSender(),
     };

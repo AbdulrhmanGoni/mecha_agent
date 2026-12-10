@@ -1,5 +1,7 @@
+import type { Redis } from "@upstash/redis";
 import { plans } from "../constant/plans.ts";
-import type { DatabaseClient, KVStore } from "../runtime/contracts.ts";
+import type { DatabaseClient } from "../runtime/contracts.ts";
+import { publishedAgentOwnerKey } from "../runtime/kvKeys.ts";
 import { ObjectStorageService } from "./ObjectStorageService.ts";
 import { SubscriptionsService } from "./SubscriptionsService.ts";
 import { QStashClient } from "../configurations/qStashClient.ts";
@@ -18,7 +20,7 @@ export class AgentsService {
     constructor(
         private dbClient: DatabaseClient,
         private objectStorageService: ObjectStorageService,
-        private kvStore: KVStore,
+        private redis: Redis,
         private readonly subscriptionsService: SubscriptionsService,
         private qStashClient: QStashClient,
     ) { }
@@ -213,11 +215,11 @@ export class AgentsService {
         })
 
         if (!!userUpdated && !!agentUpdated) {
-            const publishedAgentRecordKey = ["published_agent_owner", agentId]
+            const publishedAgentRecordKey = publishedAgentOwnerKey(agentId)
             if (isAlreadyPublished) {
-                await this.kvStore.delete(publishedAgentRecordKey)
+                await this.redis.del(publishedAgentRecordKey)
             } else {
-                await this.kvStore.set(publishedAgentRecordKey, userEmail)
+                await this.redis.set(publishedAgentRecordKey, userEmail)
             }
 
             await transaction.commit()

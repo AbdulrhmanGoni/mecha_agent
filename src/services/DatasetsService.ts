@@ -1,4 +1,4 @@
-import type { DatabaseClient, KVStore } from "../runtime/contracts.ts";
+import type { DatabaseClient } from "../runtime/contracts.ts";
 import { InstructionsService } from "./InstructionsService.ts";
 import { QStashClient } from "../configurations/qStashClient.ts";
 
@@ -6,7 +6,6 @@ export class DatasetsService {
     constructor(
         private readonly dbClient: DatabaseClient,
         private readonly instructionsService: InstructionsService,
-        private readonly kvClient: KVStore,
         private readonly qStashClient: QStashClient,
     ) {
     }

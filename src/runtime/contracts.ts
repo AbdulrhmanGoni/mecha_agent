@@ -5,38 +5,6 @@
  * implementations, which keeps the services testable outside the Worker.
  */
 
-export type KVKey = readonly (string | number | boolean | bigint)[];
-
-export type KVEntry<T> = {
-    key: KVKey;
-    value: T | null;
-};
-
-export type KVListEntry<T> = {
-    key: KVKey;
-    value: T;
-};
-
-export type KVSetOptions = {
-    expireIn?: number;
-};
-
-export interface KVAtomic {
-    sum(key: KVKey, value: bigint): KVAtomic;
-    set(key: KVKey, value: unknown, options?: KVSetOptions): KVAtomic;
-    delete(key: KVKey): KVAtomic;
-    commit(): Promise<{ ok: boolean }>;
-}
-
-export interface KVStore {
-    get<T>(key: KVKey): Promise<KVEntry<T>>;
-    getMany<T>(keys: readonly KVKey[]): Promise<KVEntry<T>[]>;
-    set(key: KVKey, value: unknown, options?: KVSetOptions): Promise<void>;
-    delete(key: KVKey): Promise<void>;
-    list<T>(options: { prefix: KVKey }): AsyncIterable<KVListEntry<T>>;
-    atomic(): KVAtomic;
-}
-
 export type QueryObjectOptions = {
     text: string;
     args?: unknown[];

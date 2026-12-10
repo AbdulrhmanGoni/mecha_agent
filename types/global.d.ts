@@ -24,8 +24,6 @@ type SSESubscriber = Record<string, { subscriberChannel: ReadableStreamDefaultCo
 type BackgroundTaskMessage =
     { task: "delete_expired_anonymous_chats" }
     |
-    { task: "reset_users_inferences_rate_limits" }
-    |
     {
         task: "delete_dataset_instructions";
         payload: { userEmail: string, datasetId: string }

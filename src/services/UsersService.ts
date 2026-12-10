@@ -1,4 +1,6 @@
-import type { DatabaseClient, KVStore } from "../runtime/contracts.ts";
+import type { Redis } from "@upstash/redis";
+import type { DatabaseClient } from "../runtime/contracts.ts";
+import { getInferenceSummary } from "../runtime/inferences.ts";
 import { PasswordHasher } from "../helpers/passwordHasher.ts";
 import { ObjectStorageService } from "./ObjectStorageService.ts";
 import { plans } from "../constant/plans.ts";
@@ -13,7 +15,7 @@ export class UsersService {
     constructor(
         private readonly dbClient: DatabaseClient,
         private readonly objectStorage: ObjectStorageService,
-        private readonly kvStore: KVStore,
+        private readonly redis: Redis,
         private readonly subscriptionsService: SubscriptionsService,
         private readonly qStashClient: QStashClient,
     ) { }
@@ -88,18 +90,17 @@ export class UsersService {
         if (rows[0]) {
             const subscription = await this.subscriptionsService.getUserSubscriptionData(email)
             const userPlan = subscription ? subscription.planName : "Free"
-            const userInferences = await this.kvStore.get<bigint>(["inferences", email])
-            const lastWeekInferences = await this.kvStore.get<number[]>(["last-week-inferences", email])
+            const inferences = await getInferenceSummary(this.redis, email)
 
             return {
                 ...rows[0],
                 email,
                 subscription,
                 todayInference: {
-                    current: Number(userInferences.value || 0),
+                    current: inferences.current,
                     max: plans.find((p) => p.planName === userPlan)?.maxInferencesPerDay
                 },
-                lastWeekInferences: lastWeekInferences.value || [],
+                lastWeekInferences: inferences.lastWeek,
             }
         }
 

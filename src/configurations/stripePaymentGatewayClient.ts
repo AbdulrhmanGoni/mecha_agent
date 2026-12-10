@@ -1,9 +1,10 @@
+import type { Redis } from "@upstash/redis";
 import type Stripe from "stripe";
 import parsedEnvVariables from "./parseEnvironmentVariables.ts";
-import type { KVStore } from "../runtime/contracts.ts";
+import { stripeCustomerKey, stripeSubscriptionKey } from "../runtime/kvKeys.ts";
 
 export class StripePaymentGatewayClient {
-    constructor(private stripe: Stripe, private kv: KVStore) {
+    constructor(private stripe: Stripe, private redis: Redis) {
         if (parsedEnvVariables.ENVIRONMENT === "production") {
             if (!parsedEnvVariables.PRO_SUBSCRIPTION_PRICE_ID) {
                 throw new Error("'PRO_SUBSCRIPTION_PRICE_ID' environment variable is missing");
@@ -24,17 +25,17 @@ export class StripePaymentGatewayClient {
     }
 
     async getCustomerId(userEmail: string) {
-        const customerRecordKey = ["stripe", "customers", userEmail];
-        const customerRecord = await this.kv.get<string>(customerRecordKey);
-        if (customerRecord.value) {
-            return customerRecord.value
+        const customerRecordKey = stripeCustomerKey(userEmail);
+        const customerRecord = await this.redis.get<string>(customerRecordKey);
+        if (customerRecord) {
+            return customerRecord
         }
 
         const newCustomer = await this.stripe.customers.create({
             email: userEmail,
         });
 
-        await this.kv.set(customerRecordKey, newCustomer.id);
+        await this.redis.set(customerRecordKey, newCustomer.id);
         return newCustomer.id
     }
 
@@ -85,11 +86,11 @@ export class StripePaymentGatewayClient {
     }
 
     private async saveCustomerSubscription(customerId: string, subscription: Stripe.Subscription) {
-        const customerSubscriptionKey = ["stripe", "subscriptions", customerId];
+        const customerSubscriptionKey = stripeSubscriptionKey(customerId);
 
         if (!subscription) {
             const subData = { status: "none" };
-            await this.kv.set(customerSubscriptionKey, subData);
+            await this.redis.set(customerSubscriptionKey, subData);
             return subData;
         }
 
@@ -111,7 +112,7 @@ export class StripePaymentGatewayClient {
                     : null,
         };
 
-        await this.kv.set(customerSubscriptionKey, subData);
+        await this.redis.set(customerSubscriptionKey, subData);
         return subData;
     }
 

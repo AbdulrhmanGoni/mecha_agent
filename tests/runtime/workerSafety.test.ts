@@ -32,9 +32,7 @@ describe("Worker safety boundaries", () => {
 
     it("fails the scheduled invocation when QStash rejects an enqueue", async () => {
         const qStashClient = {
-            enqueue: vi.fn()
-                .mockResolvedValueOnce(true)
-                .mockResolvedValueOnce(false),
+            enqueue: vi.fn().mockResolvedValueOnce(false),
         };
         const env = {
             ENVIRONMENT: "development",
@@ -47,6 +45,6 @@ describe("Worker safety boundaries", () => {
 
         await expect(runScheduledTasks(env, qStashClient as never))
             .rejects.toThrow("Failed to enqueue");
-        expect(qStashClient.enqueue).toHaveBeenCalledTimes(2);
+        expect(qStashClient.enqueue).toHaveBeenCalledTimes(1);
     });
 });

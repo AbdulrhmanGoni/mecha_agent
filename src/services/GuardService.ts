@@ -1,6 +1,7 @@
+import type { Redis } from "@upstash/redis";
 import { bearerAuth } from "hono/bearer-auth";
 import { JwtService } from "./JwtService.ts";
-import type { KVStore } from "../runtime/contracts.ts";
+import { publishedAgentOwnerKey } from "../runtime/kvKeys.ts";
 import apiKeysResponseMessages from "../constant/response-messages/apiKeysResponsesMessages.ts";
 import { Context } from "hono";
 import { MiddlewareHandler, Next } from "hono/types";
@@ -14,7 +15,7 @@ type GuardRouteOptions = {
 export class GuardService {
     constructor(
         private readonly jwtService: JwtService,
-        private readonly kv: KVStore,
+        private readonly redis: Redis,
         private readonly apiKeysService: ApiKeysService,
     ) { }
 
@@ -83,12 +84,12 @@ export class GuardService {
 
     async publicAgentCheck(c: Context, next: Next) {
         const agentId = c.req.query("agentId") as string;
-        const record = await this.kv.get<string>(["published_agent_owner", agentId])
-        if (!record.value) {
+        const ownerEmail = await this.redis.get<string>(publishedAgentOwnerKey(agentId))
+        if (!ownerEmail) {
             return c.json({ error: "Agent not found" }, 404)
         }
 
-        c.set("userEmail", record.value)
+        c.set("userEmail", ownerEmail)
         await next()
     }
 }

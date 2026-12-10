@@ -1,23 +1,17 @@
-import type { KVKey, KVStore, MailsSender } from "../runtime/contracts.ts";
+import type { Redis } from "@upstash/redis";
+import type { MailsSender } from "../runtime/contracts.ts";
+import { loginTriesKey, otpKey, verifiedEmailKey } from "../runtime/kvKeys.ts";
 import { UsersService } from "./UsersService.ts";
 import { PasswordHasher } from "../helpers/passwordHasher.ts";
 import generateOTP from "../helpers/generateOTP.ts";
 import createOneTimePasswordMail from "../helpers/createOneTimePasswordMail.ts";
 import randomString from "../helpers/randomString.ts";
 
-function formVerifiedEmailRecord(email: string, validFor: ValidationPurpose): KVKey {
-    return ["verified-emails", validFor, email]
-}
-
-function formLoginTriesRecordKey(email: string): KVKey {
-    return ["login-tries", email]
-}
-
 export class AuthService {
     constructor(
         private readonly usersService: UsersService,
         private readonly mailsSenderService: MailsSender,
-        private readonly kvStore: KVStore,
+        private readonly redis: Redis,
     ) { }
 
     protected otpVerificationPeriodInMs = 60000 * 3; // 3 minutes
@@ -26,8 +20,8 @@ export class AuthService {
 
     async signUpUser(userInput: SignUpUserInput) {
         if (userInput.signingMethod === "credentials") {
-            const verifiedEmailRecord = await this.kvStore.get<boolean>(formVerifiedEmailRecord(userInput.email, "sign-up"))
-            if (!verifiedEmailRecord.value) {
+            const verifiedEmail = await this.redis.get<boolean>(verifiedEmailKey(userInput.email, "sign-up"))
+            if (!verifiedEmail) {
                 return {
                     notVerifiedEmail: true
                 }
@@ -57,10 +51,10 @@ export class AuthService {
     }
 
     async signInUser(userInput: SignInUserInput) {
-        const loginTriesKey = formLoginTriesRecordKey(userInput.email);
-        const tries = await this.kvStore.get<number>(loginTriesKey);
+        const triesKey = loginTriesKey(userInput.email);
+        const tries = await this.redis.get<number>(triesKey);
 
-        if (tries.value && tries.value >= this.maxLoginTries) {
+        if (tries && tries >= this.maxLoginTries) {
             return {
                 success: false,
                 tooManyTries: true
@@ -83,7 +77,7 @@ export class AuthService {
             );
 
             if (isMatched) {
-                await this.kvStore.delete(loginTriesKey);
+                await this.redis.del(triesKey);
                 await this.usersService.update(userInput.email, { lastSignIn: new Date() })
                     .then(() => true)
                     .catch(() => false)
@@ -108,10 +102,13 @@ export class AuthService {
     }
 
     private async incrementLoginTries(email: string) {
-        const loginTriesKey = formLoginTriesRecordKey(email);
-        const tries = await this.kvStore.get<number>(loginTriesKey);
-        const newValue = tries.value ? tries.value + 1 : 1;
-        await this.kvStore.set(loginTriesKey, newValue, { expireIn: this.loginTriesPeriodInMs });
+        const key = loginTriesKey(email);
+
+        await this.redis
+            .multi()
+            .incr(key)
+            .pexpire(key, this.loginTriesPeriodInMs)
+            .exec();
     }
 
     async generateAndSendOTP(email: string) {
@@ -120,15 +117,15 @@ export class AuthService {
             subject: "Email Verification",
             text: "Hi, Here is your one time password (OTP) to verify your email with Mecha Agent platform: " + otp,
             to: [email],
-            html: await createOneTimePasswordMail(otp),
+            html: createOneTimePasswordMail(otp),
         });
 
         if (mailSent) {
             const signature = randomString(10);
-            await this.kvStore.set(
-                ["OTPs", email],
+            await this.redis.set(
+                otpKey(email),
                 { otp, signature },
-                { expireIn: this.otpVerificationPeriodInMs }
+                { px: this.otpVerificationPeriodInMs },
             )
 
             return {
@@ -142,17 +139,21 @@ export class AuthService {
     }
 
     async verifyOTP({ email, otp, signature, purpose }: VerifyEmailResponseInput) {
-        const otpRecordKey: KVKey = ["OTPs", email]
-        const { value } = await this.kvStore.get<OneTimePasswordRecord>(otpRecordKey);
+        const recordKey = otpKey(email);
+        const value = await this.redis.get<OneTimePasswordRecord>(recordKey);
 
         if (otp === value?.otp && signature === value?.signature) {
-            const verifiedEmailRecord = formVerifiedEmailRecord(email, purpose);
-            const { ok } = await this.kvStore.atomic()
-                .set(verifiedEmailRecord, true, { expireIn: this.otpVerificationPeriodInMs })
-                .delete(otpRecordKey)
-                .commit()
+            const results = await this.redis
+                .multi()
+                .set(
+                    verifiedEmailKey(email, purpose),
+                    true,
+                    { px: this.otpVerificationPeriodInMs },
+                )
+                .del(recordKey)
+                .exec({ keepErrors: true })
 
-            return ok
+            return results.every((result) => !result.error)
         }
 
         return false
@@ -190,8 +191,8 @@ export class AuthService {
     }
 
     async resetPassword(userEmail: string, newPassword: string) {
-        const verifiedEmailRecord = await this.kvStore.get<boolean>(formVerifiedEmailRecord(userEmail, "reset-password"))
-        if (!verifiedEmailRecord.value) {
+        const verifiedEmail = await this.redis.get<boolean>(verifiedEmailKey(userEmail, "reset-password"))
+        if (!verifiedEmail) {
             return {
                 success: false,
                 notVerifiedEmail: true

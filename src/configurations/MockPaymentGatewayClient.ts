@@ -1,10 +1,10 @@
+import type { Redis } from "@upstash/redis";
 import type Stripe from "stripe";
-import type { KVStore } from "../runtime/contracts.ts";
 import { StripePaymentGatewayClient } from "./stripePaymentGatewayClient.ts";
 
 export class MockPaymentGatewayClient extends StripePaymentGatewayClient {
-    constructor(private _stripe: Stripe, private _kv: KVStore) {
-        super(_stripe, _kv)
+    constructor(private _stripe: Stripe, private _redis: Redis) {
+        super(_stripe, _redis)
     }
 
     override getCustomerId(_userEmail: string) {

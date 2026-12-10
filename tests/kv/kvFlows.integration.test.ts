@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { Redis } from "@upstash/redis";
 import { initializeEnvVariables, resetEnvVariablesForTests } from "../../src/configurations/parseEnvironmentVariables.ts";
 import { AuthService } from "../../src/services/AuthService.ts";
 import { BackgroundTasksService } from "../../src/services/BackgroundTasksService.ts";
@@ -9,9 +10,24 @@ import { SubscriptionsService } from "../../src/services/SubscriptionsService.ts
 import { InferencesMiddleware } from "../../src/middlewares/InferencesMiddleware.ts";
 import { PasswordHasher } from "../../src/helpers/passwordHasher.ts";
 import { plans } from "../../src/constant/plans.ts";
-import { UpstashKvStore } from "../../src/runtime/upstashKv.ts";
-import { encodeKey } from "../../src/runtime/kvCodec.ts";
-import type { KVKey } from "../../src/runtime/contracts.ts";
+import {
+    deleteUserInferenceHistory,
+    getInferenceSummary,
+    getTodayInferenceCount,
+    inferenceDateKey,
+    incrementTodayInference,
+    INFERENCE_RETENTION_SECONDS,
+    lastWeekInferenceDates,
+} from "../../src/runtime/inferences.ts";
+import {
+    inferenceKey,
+    loginTriesKey,
+    otpKey,
+    publishedAgentOwnerKey,
+    stripeCustomerKey,
+    stripeSubscriptionKey,
+    verifiedEmailKey,
+} from "../../src/runtime/kvKeys.ts";
 
 const url = process.env.UPSTASH_TEST_REDIS_REST_URL;
 const token = process.env.UPSTASH_TEST_REDIS_REST_TOKEN;
@@ -22,30 +38,12 @@ if (Boolean(url) !== Boolean(token)) {
     );
 }
 
-const store = url && token ? UpstashKvStore.fromConfig(url, token) : undefined;
+const redis = url && token ? new Redis({ url, token }) : undefined;
 const runId = randomUUID();
 const emailFor = (name: string) => `kv-${name}-${runId}@example.com`;
 const agentId = `kv-agent-${runId}`;
 
-async function redisCommand<T>(...command: Array<string | number>): Promise<T> {
-    const response = await fetch(url!, {
-        method: "POST",
-        headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-        },
-        body: JSON.stringify(command),
-    });
-    const body = (await response.json()) as { result: T; error?: string };
-
-    if (body.error) {
-        throw new Error(body.error);
-    }
-
-    return body.result;
-}
-
-describe.skipIf(!store)("KV-backed service flows", () => {
+describe.skipIf(!redis)("Redis-backed service flows", () => {
     beforeAll(() => {
         initializeEnvVariables({
             ENVIRONMENT: "testing",
@@ -59,31 +57,30 @@ describe.skipIf(!store)("KV-backed service flows", () => {
     });
 
     afterAll(async () => {
-        if (!store) {
+        if (!redis) {
             return;
         }
 
-        const keys: KVKey[] = [
-            ["OTPs", emailFor("otp")],
-            ["verified-emails", "sign-up", emailFor("otp")],
-            ["login-tries", emailFor("login")],
-            ["inferences", emailFor("quota")],
-            ["inferences", emailFor("reset-a")],
-            ["inferences", emailFor("reset-b")],
-            ["last-week-inferences", emailFor("reset-a")],
-            ["last-week-inferences", emailFor("reset-b")],
-            ["inferences", emailFor("delete")],
-            ["last-week-inferences", emailFor("delete")],
-            ["stripe", "customers", emailFor("stripe")],
-            ["stripe", "subscriptions", `cus_${runId}`],
-            ["published_agent_owner", agentId],
+        const emails = [
+            emailFor("otp"),
+            emailFor("login"),
+            emailFor("quota"),
+            emailFor("history"),
+            emailFor("delete"),
         ];
 
-        const cleanup = store.atomic();
-        for (const key of keys) {
-            cleanup.delete(key);
+        for (const email of emails) {
+            await deleteUserInferenceHistory(redis, email);
         }
-        await cleanup.commit();
+
+        await redis.del(
+            otpKey(emailFor("otp")),
+            verifiedEmailKey(emailFor("otp"), "sign-up"),
+            loginTriesKey(emailFor("login")),
+            stripeCustomerKey(emailFor("stripe")),
+            stripeSubscriptionKey(`cus_${runId}`),
+            publishedAgentOwnerKey(agentId),
+        );
 
         resetEnvVariablesForTests();
     });
@@ -95,7 +92,7 @@ describe.skipIf(!store)("KV-backed service flows", () => {
         const auth = new AuthService(
             users as never,
             mails as never,
-            store!,
+            redis!,
         );
 
         const sent = await auth.generateAndSendOTP(email);
@@ -103,11 +100,10 @@ describe.skipIf(!store)("KV-backed service flows", () => {
         expect(sent.otp).toMatch(/^\d{6}$/);
         expect(mails.send).toHaveBeenCalledOnce();
 
-        const otpKey = ["OTPs", email] as const;
-        const stored = await store!.get<{ otp: string; signature: string }>(otpKey);
-        expect(stored.value).toEqual({ otp: sent.otp, signature: sent.signature });
+        const stored = await redis!.get<{ otp: string; signature: string }>(otpKey(email));
+        expect(stored).toEqual({ otp: sent.otp, signature: sent.signature });
 
-        const otpTtl = await redisCommand<number>("PTTL", encodeKey(otpKey));
+        const otpTtl = await redis!.pttl(otpKey(email));
         expect(otpTtl).toBeGreaterThan(0);
         expect(otpTtl).toBeLessThanOrEqual(180_000);
 
@@ -119,7 +115,7 @@ describe.skipIf(!store)("KV-backed service flows", () => {
                 purpose: "sign-up",
             }),
         ).resolves.toBe(false);
-        expect((await store!.get(otpKey)).value).not.toBeNull();
+        expect(await redis!.get(otpKey(email))).not.toBeNull();
 
         await expect(
             auth.verifyOTP({
@@ -130,10 +126,10 @@ describe.skipIf(!store)("KV-backed service flows", () => {
             }),
         ).resolves.toBe(true);
 
-        expect((await store!.get(otpKey)).value).toBeNull();
-        const verifiedKey = ["verified-emails", "sign-up", email] as const;
-        expect((await store!.get<boolean>(verifiedKey)).value).toBe(true);
-        expect(await redisCommand<number>("PTTL", encodeKey(verifiedKey)))
+        expect(await redis!.get(otpKey(email))).toBeNull();
+        const verifiedKey = verifiedEmailKey(email, "sign-up");
+        expect(await redis!.get<boolean>(verifiedKey)).toBe(true);
+        expect(await redis!.pttl(verifiedKey))
             .toBeGreaterThan(0);
     }, 30_000);
 
@@ -153,7 +149,7 @@ describe.skipIf(!store)("KV-backed service flows", () => {
         const auth = new AuthService(
             { getByEmail, update } as never,
             { send: vi.fn(async () => true) } as never,
-            store!,
+            redis!,
         );
 
         for (let attempt = 1; attempt <= 10; attempt++) {
@@ -165,9 +161,9 @@ describe.skipIf(!store)("KV-backed service flows", () => {
             expect(result).toMatchObject({ success: false });
         }
 
-        const loginTriesKey = ["login-tries", email] as const;
-        expect((await store!.get<number>(loginTriesKey)).value).toBe(10);
-        expect(await redisCommand<number>("PTTL", encodeKey(loginTriesKey)))
+        const triesKey = loginTriesKey(email);
+        expect(await redis!.get<number>(triesKey)).toBe(10);
+        expect(await redis!.pttl(triesKey))
             .toBeGreaterThan(0);
 
         const blocked = await auth.signInUser({
@@ -178,24 +174,25 @@ describe.skipIf(!store)("KV-backed service flows", () => {
         expect(blocked).toEqual({ success: false, tooManyTries: true });
         expect(getByEmail).toHaveBeenCalledTimes(10);
 
-        await store!.delete(loginTriesKey);
+        await redis!.del(triesKey);
         const signedIn = await auth.signInUser({
             email,
             password,
             signingMethod: "credentials",
         });
         expect(signedIn).toMatchObject({ success: true });
-        expect((await store!.get(loginTriesKey)).value).toBeNull();
+        expect(await redis!.get(triesKey)).toBeNull();
         expect(update).toHaveBeenCalledOnce();
     }, 30_000);
 
     it("enforces the inference quota and ignores skipped or failed inferences", async () => {
         const email = emailFor("quota");
         const max = plans[0].maxInferencesPerDay;
-        const inferencesKey = ["inferences", email] as const;
+        const today = inferenceDateKey();
+        const inferencesKey = inferenceKey(email);
         const seen: string[] = [];
         const middleware = new InferencesMiddleware(
-            store!,
+            redis!,
             {
                 getUserSubscriptionData: vi.fn(async () => null),
             } as unknown as SubscriptionsService,
@@ -238,25 +235,30 @@ describe.skipIf(!store)("KV-backed service flows", () => {
             },
         );
 
-        await store!.set(inferencesKey, BigInt(max - 1));
+        await redis!.hset(inferencesKey, { [today]: max - 1 });
 
         const lastAllowed = await app.request("/infer", { method: "POST" });
         expect(lastAllowed.status).toBe(200);
-        expect((await store!.get<bigint>(inferencesKey)).value).toBe(BigInt(max));
+        expect(await redis!.hget<number>(inferencesKey, today)).toBe(max);
+        expect(await redis!.pttl(inferencesKey))
+            .toBeGreaterThan(0);
+        expect(await redis!.pttl(inferencesKey))
+            .toBeLessThanOrEqual(INFERENCE_RETENTION_SECONDS * 1000);
 
         const blocked = await app.request("/infer", { method: "POST" });
         expect(blocked.status).toBe(429);
-        expect((await store!.get<bigint>(inferencesKey)).value).toBe(BigInt(max));
+        expect(await redis!.hget<number>(inferencesKey, today)).toBe(max);
 
-        await store!.set(inferencesKey, 0n);
+        await redis!.hset(inferencesKey, { [today]: 0 });
 
         expect((await app.request("/skipped", { method: "POST" })).status).toBe(200);
         expect((await app.request("/failed", { method: "POST" })).status).toBe(503);
-        expect((await store!.get<bigint>(inferencesKey)).value).toBe(0n);
+        expect(await redis!.hget<number>(inferencesKey, today)).toBe(0);
+        expect(await getTodayInferenceCount(redis!, email)).toBe(0);
         expect(seen).toEqual(["infer", "skipped", "failed"]);
     }, 30_000);
 
-    it("resolves Stripe customers and subscriptions from KV", async () => {
+    it("resolves Stripe customers and subscriptions from Redis", async () => {
         const email = emailFor("stripe");
         const customerId = `cus_${runId}`;
         const subscription = {
@@ -275,12 +277,12 @@ describe.skipIf(!store)("KV-backed service flows", () => {
         };
         const subscriptions = new SubscriptionsService(
             stripe as never,
-            store!,
+            redis!,
         );
 
-        await store!.set(["stripe", "customers", email], customerId);
-        await store!.set(
-            ["stripe", "subscriptions", customerId],
+        await redis!.set(stripeCustomerKey(email), customerId);
+        await redis!.set(
+            stripeSubscriptionKey(customerId),
             subscription,
         );
 
@@ -296,7 +298,7 @@ describe.skipIf(!store)("KV-backed service flows", () => {
             subscriptions.createSubscriptionSession(email, plans[1]),
         ).resolves.toMatchObject({ success: true });
 
-        await store!.delete(["stripe", "customers", email]);
+        await redis!.del(stripeCustomerKey(email));
         await expect(subscriptions.getUserSubscriptionData(email))
             .resolves.toBeNull();
     }, 30_000);
@@ -315,21 +317,21 @@ describe.skipIf(!store)("KV-backed service flows", () => {
         const agents = new AgentsService(
             db as never,
             {} as never,
-            store!,
+            redis!,
             {} as never,
             {} as never,
         );
-        const cacheKey = ["published_agent_owner", agentId] as const;
+        const cacheKey = publishedAgentOwnerKey(agentId);
 
         await expect(
             agents.updateAgentPublishingState(agentId, email, false),
         ).resolves.toBe(true);
-        expect((await store!.get<string>(cacheKey)).value).toBe(email);
+        expect(await redis!.get<string>(cacheKey)).toBe(email);
 
         await expect(
             agents.updateAgentPublishingState(agentId, email, true),
         ).resolves.toBe(true);
-        expect((await store!.get(cacheKey)).value).toBeNull();
+        expect(await redis!.get(cacheKey)).toBeNull();
 
         transaction.queryObject
             .mockResolvedValueOnce({ rows: [], rowCount: 1 })
@@ -337,47 +339,47 @@ describe.skipIf(!store)("KV-backed service flows", () => {
         await expect(
             agents.updateAgentPublishingState(agentId, email, false),
         ).resolves.toBe(false);
-        expect((await store!.get(cacheKey)).value).toBeNull();
+        expect(await redis!.get(cacheKey)).toBeNull();
         expect(transaction.rollback).toHaveBeenCalled();
     }, 30_000);
 
-    it("rolls inference counters into last-week history", async () => {
-        const firstEmail = emailFor("reset-a");
-        const secondEmail = emailFor("reset-b");
-        const instructions = { clearUserInstructions: vi.fn() };
-        const objectStorage = { deleteAvatars: vi.fn(async () => true) };
-        const db = {
-            queryObject: vi.fn(async () => ({ rows: [], rowCount: 0 })),
-        };
-        const tasks = new BackgroundTasksService(
-            store!,
-            db as never,
-            instructions as never,
-            objectStorage as never,
-        );
+    it("derives the weekly inference history from the user hash", async () => {
+        const email = emailFor("history");
+        const now = new Date();
+        const today = inferenceDateKey(now);
+        const inferencesKey = inferenceKey(email);
+        const pastDates = lastWeekInferenceDates(now);
+        const staleDate = new Date(now);
+        staleDate.setUTCDate(staleDate.getUTCDate() - 20);
 
-        await store!.set(["inferences", firstEmail], 7n);
-        await store!.set(["inferences", secondEmail], 3n);
-        await store!.set(
-            ["last-week-inferences", firstEmail],
-            [5, 1, 0, 0, 0, 0, 0],
-        );
+        await redis!.hset(inferencesKey, {
+            [pastDates[0]]: 7,
+            [pastDates[2]]: 3,
+            [inferenceDateKey(staleDate)]: 1,
+        });
 
-        await tasks.handleTask({ task: "reset_users_inferences_rate_limits" });
+        const initial = await getInferenceSummary(redis!, email, now);
+        expect(initial.current).toBe(0);
+        expect(initial.lastWeek).toEqual([7, 0, 3, 0, 0, 0, 0]);
 
-        expect((await store!.get<bigint>(["inferences", firstEmail])).value).toBe(0n);
-        expect((await store!.get<bigint>(["inferences", secondEmail])).value).toBe(0n);
-        expect(
-            (await store!.get<number[]>(["last-week-inferences", firstEmail])).value,
-        ).toEqual([7, 5, 1, 0, 0, 0, 0]);
-        expect(
-            (await store!.get<number[]>(["last-week-inferences", secondEmail])).value,
-        ).toEqual([3, 0, 0, 0, 0, 0, 0]);
+        await redis!.hset(inferencesKey, { [today]: 2 });
+        expect(await getTodayInferenceCount(redis!, email, now)).toBe(2);
+        expect((await getInferenceSummary(redis!, email, now)).current).toBe(2);
+
+        await incrementTodayInference(redis!, email, now);
+        expect(await redis!.hget<number>(inferencesKey, today)).toBe(3);
+        expect(await redis!.hget<number>(inferencesKey, inferenceDateKey(staleDate)))
+            .toBeNull();
+        expect(await redis!.pttl(inferencesKey))
+            .toBeGreaterThan(0);
     }, 30_000);
 
-    it("deletes legacy user KV records atomically", async () => {
+    it("deletes legacy user KV records", async () => {
         const email = emailFor("delete");
         const customerId = `cus_${runId}`;
+        const inferencesKey = inferenceKey(email);
+        const today = inferenceDateKey();
+        const yesterday = lastWeekInferenceDates()[0];
         const instructions = {
             clearUserInstructions: vi.fn(async () => undefined),
         };
@@ -386,17 +388,16 @@ describe.skipIf(!store)("KV-backed service flows", () => {
             queryObject: vi.fn(async () => ({ rows: [], rowCount: 0 })),
         };
         const tasks = new BackgroundTasksService(
-            store!,
+            redis!,
             db as never,
             instructions as never,
             objectStorage as never,
         );
 
-        await store!.set(["inferences", email], 12n);
-        await store!.set(["last-week-inferences", email], [1, 2, 3, 4, 5, 6, 7]);
-        await store!.set(["stripe", "customers", email], customerId);
-        await store!.set(
-            ["stripe", "subscriptions", customerId],
+        await redis!.hset(inferencesKey, { [today]: 12, [yesterday]: 1 });
+        await redis!.set(stripeCustomerKey(email), customerId);
+        await redis!.set(
+            stripeSubscriptionKey(customerId),
             { subscriptionId: `sub_${runId}`, status: "active" },
         );
 
@@ -406,12 +407,9 @@ describe.skipIf(!store)("KV-backed service flows", () => {
         });
 
         expect(instructions.clearUserInstructions).toHaveBeenCalledWith(email);
-        expect((await store!.get(["inferences", email])).value).toBeNull();
-        expect((await store!.get(["last-week-inferences", email])).value).toBeNull();
-        expect((await store!.get(["stripe", "customers", email])).value).toBeNull();
-        expect(
-            (await store!.get(["stripe", "subscriptions", customerId])).value,
-        ).toBeNull();
+        expect(await redis!.get(inferencesKey)).toBeNull();
+        expect(await redis!.get(stripeCustomerKey(email))).toBeNull();
+        expect(await redis!.get(stripeSubscriptionKey(customerId))).toBeNull();
         expect(objectStorage.deleteAvatars).toHaveBeenCalledOnce();
     }, 30_000);
 });

@@ -3,8 +3,8 @@ import { defineConfig } from "vitest/config";
 /**
  * End-to-end suite: starts the Docker test services, migrates the test
  * database, boots the Worker with `wrangler dev --env testing`, and runs the
- * HTTP tests against it. The live Redis adapter suites also run here because
- * the services are available in this pass.
+ * HTTP tests against it. The live Redis integration suites also run here
+ * because the services are available in this pass.
  */
 export default defineConfig({
     test: {

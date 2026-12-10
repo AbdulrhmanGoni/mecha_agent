@@ -1,10 +1,11 @@
+import type { Redis } from "@upstash/redis";
 import { SubscriptionsService } from "../services/SubscriptionsService.ts";
 import { InferencesMiddleware } from "./InferencesMiddleware.ts";
-import type { DatabaseClient, KVStore } from "../runtime/contracts.ts";
+import type { DatabaseClient } from "../runtime/contracts.ts";
 
 type MiddlewaresDependencies = {
     configs: {
-        kvStoreClient: KVStore;
+        redis: Redis;
         databaseClient: DatabaseClient;
     },
     services: {
@@ -14,7 +15,7 @@ type MiddlewaresDependencies = {
 
 export default function bootstrapMiddlewares(dependencies: MiddlewaresDependencies) {
     const inferencesMiddleware = new InferencesMiddleware(
-        dependencies.configs.kvStoreClient,
+        dependencies.configs.redis,
         dependencies.services.subscriptionsService,
     );
 

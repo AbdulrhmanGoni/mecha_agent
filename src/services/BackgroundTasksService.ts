@@ -1,4 +1,7 @@
-import type { DatabaseClient, KVStore } from "../runtime/contracts.ts";
+import type { Redis } from "@upstash/redis";
+import type { DatabaseClient } from "../runtime/contracts.ts";
+import { deleteUserInferenceHistory } from "../runtime/inferences.ts";
+import { stripeCustomerKey, stripeSubscriptionKey } from "../runtime/kvKeys.ts";
 import { InstructionsService } from "./InstructionsService.ts";
 import performanceInSeconds from "../helpers/performanceInSeconds.ts";
 import { ObjectStorageService } from "./ObjectStorageService.ts";
@@ -6,7 +9,7 @@ import { captureException } from "../observability/errorReporter.ts";
 
 export class BackgroundTasksService {
     constructor(
-        private readonly kvStoreClient: KVStore,
+        private readonly redis: Redis,
         private readonly dbClient: DatabaseClient,
         private readonly instructionsService: InstructionsService,
         private readonly objectStorageService: ObjectStorageService,
@@ -20,10 +23,6 @@ export class BackgroundTasksService {
             switch (msg.task) {
                 case "delete_expired_anonymous_chats":
                     await this.cleanExpiredAnonymousChats();
-                    break;
-
-                case "reset_users_inferences_rate_limits":
-                    await this.resetUsersInferencesRateLimits();
                     break;
 
                 case "delete_dataset_instructions":
@@ -70,13 +69,6 @@ export class BackgroundTasksService {
         await this.dbClient.queryObject(`DELETE FROM anonymous_chats WHERE (last_interaction + INTERVAL '1 day') < NOW()`)
     }
 
-    private async resetUsersInferencesRateLimits() {
-        for await (const record of this.kvStoreClient.list<bigint>({ prefix: ["inferences"] })) {
-            await this.setLastWeekInferencesRecording(record.key[1] as string, record.value)
-            await this.kvStoreClient.set(record.key, 0n)
-        }
-    }
-
     private async deleteAvatarsFromObjectStorage() {
         const { rows } = await this.dbClient.queryObject<{ id: string }>(
             'SELECT id FROM deleted_agents_avatars'
@@ -92,31 +84,19 @@ export class BackgroundTasksService {
         }
     }
 
-    private async setLastWeekInferencesRecording(userEmail: string, todayValue: bigint) {
-        const inferencesRecordKey = ["last-week-inferences", userEmail]
-        const record = await this.kvStoreClient.get<number[]>(inferencesRecordKey)
-        if (record.value) {
-            record.value.pop()
-            record.value.unshift(Number(todayValue))
-            await this.kvStoreClient.set(inferencesRecordKey, record.value)
-        } else {
-            await this.kvStoreClient.set(inferencesRecordKey, [Number(todayValue), 0, 0, 0, 0, 0, 0])
-        }
-    }
-
     private async deleteUserLegacy(userEmail: string) {
         await this.instructionsService.clearUserInstructions(userEmail);
-        const dOp = this.kvStoreClient.atomic()
-            .delete(["last-week-inferences", userEmail])
-            .delete(["inferences", userEmail])
+        await deleteUserInferenceHistory(this.redis, userEmail);
 
-        const customerRecord = await this.kvStoreClient.get<string>(["stripe", "customers", userEmail])
-        if (customerRecord.value) {
-            dOp.delete(["stripe", "customers", userEmail])
-                .delete(["stripe", "subscriptions", customerRecord.value])
+        const customerRecord = await this.redis.get<string>(stripeCustomerKey(userEmail))
+        const dOp = this.redis.multi();
+        dOp.del(stripeCustomerKey(userEmail));
+
+        if (customerRecord) {
+            dOp.del(stripeSubscriptionKey(customerRecord));
         }
 
-        await dOp.commit()
+        await dOp.exec({ keepErrors: true })
         await this.deleteAvatarsFromObjectStorage()
     }
 }
