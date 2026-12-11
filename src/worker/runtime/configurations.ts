@@ -4,7 +4,7 @@ import { UTApi } from "uploadthing/server";
 import { bootstrapModelClients } from "../../configurations/bootstrapModelClients.ts";
 import { bootstrapPaymentGatewayClient } from "../../configurations/bootstrapPaymentGatewayClient.ts";
 import { createQStashClient } from "../../configurations/qStashClient.ts";
-import parsedEnvVariables from "../../configurations/parseEnvironmentVariables.ts";
+import parsedEnvVariables, { getEnvVariables } from "../../configurations/parseEnvironmentVariables.ts";
 import { PgDatabaseClient } from "../../runtime/pgDatabase.ts";
 import type { WorkerEnv } from "../env.ts";
 import { initializeWorkerEnv } from "./env.ts";
@@ -17,35 +17,11 @@ export async function bootstrapWorkerConfigurations(
 ) {
     initializeWorkerEnv(env);
 
-    if (env.ENVIRONMENT === "production") {
-        const requiredBindings = [
-            "JWT_SECRET_KEY",
-            "GEMINI_API_KEY",
-            "MODEL_NAME",
-            "EMBEDDING_MODEL_NAME",
-            "SERVER_URL",
-            "CLIENT_URL",
-            "QSTASH_URL",
-            "QSTASH_TOKEN",
-            "QSTASH_CURRENT_SIGNING_KEY",
-            "QSTASH_NEXT_SIGNING_KEY",
-            "UPSTASH_REDIS_REST_URL",
-            "UPSTASH_REDIS_REST_TOKEN",
-            "VECTOR_DB_HOST",
-            "VECTOR_DB_API_KEY",
-            "OBJECT_STORAGE_ACCESS_TOKEN",
-            "MAIL_SENDER_USER",
-            "MAIL_SENDER_PASS",
-            "MAIL_SENDER_KEY",
-        ] as const;
-        const missingBindings = requiredBindings.filter((key) => !env[key]);
-
-        if (missingBindings.length > 0) {
-            throw new Error(
-                `Missing required production bindings: ${missingBindings.join(", ")}`,
-            );
-        }
-    }
+    // Fail fast with a single error listing every missing production
+    // binding. Validation lives in the environment schema
+    // (productionRequiredEnvVars); forcing the parse here means the Redis
+    // and Hyperdrive checks below only run for fully configured envs.
+    getEnvVariables();
 
     const connectionString = env.HYPERDRIVE?.connectionString;
 

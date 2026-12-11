@@ -35,7 +35,9 @@ export function initializeWorkerEnv(env: WorkerEnv): void {
         values.JWT_SECRET_KEY = "dev-only-insecure-jwt-secret";
     }
 
-    if (!values.SERVER_URL) {
+    // Same as the JWT fallback above: production must provide SERVER_URL
+    // explicitly, so the schema can report it as a missing binding.
+    if (!values.SERVER_URL && env.ENVIRONMENT !== "production") {
         values.SERVER_URL = "http://localhost:8787";
     }
 

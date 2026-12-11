@@ -1,5 +1,30 @@
 import z from "zod";
 
+/**
+ * Environment variables that must be set when ENVIRONMENT is "production". 
+ * Development and testing may omit these and keep their optional local behavior.
+ */
+export const productionRequiredEnvVars = [
+    "JWT_SECRET_KEY",
+    "GEMINI_API_KEY",
+    "MODEL_NAME",
+    "EMBEDDING_MODEL_NAME",
+    "SERVER_URL",
+    "CLIENT_URL",
+    "QSTASH_URL",
+    "QSTASH_TOKEN",
+    "QSTASH_CURRENT_SIGNING_KEY",
+    "QSTASH_NEXT_SIGNING_KEY",
+    "UPSTASH_REDIS_REST_URL",
+    "UPSTASH_REDIS_REST_TOKEN",
+    "VECTOR_DB_HOST",
+    "VECTOR_DB_API_KEY",
+    "OBJECT_STORAGE_ACCESS_TOKEN",
+    "MAIL_SENDER_USER",
+    "MAIL_SENDER_PASS",
+    "MAIL_SENDER_KEY",
+] as const;
+
 export const envSchema = z.object({
     ENVIRONMENT: z.enum(["testing", "production", "development"]),
 
@@ -10,6 +35,9 @@ export const envSchema = z.object({
     VECTOR_DB_API_KEY: z.string().optional(),
 
     OBJECT_STORAGE_ACCESS_TOKEN: z.string().optional(),
+
+    UPSTASH_REDIS_REST_URL: z.string().optional(),
+    UPSTASH_REDIS_REST_TOKEN: z.string().optional(),
 
     OLLAMA_HOST: z.string().optional(),
 
@@ -35,6 +63,20 @@ export const envSchema = z.object({
     SERVER_URL: z.string().default(""),
     QSTASH_NEXT_SIGNING_KEY: z.string().default(""),
     QSTASH_CURRENT_SIGNING_KEY: z.string().default(""),
+}).superRefine((values, ctx) => {
+    if (values.ENVIRONMENT !== "production") {
+        return;
+    }
+
+    for (const key of productionRequiredEnvVars) {
+        if (!values[key]) {
+            ctx.addIssue({
+                code: "custom",
+                path: [key],
+                message: `${key} is required in production`,
+            });
+        }
+    }
 });
 
 export type EnvironmentVariables = z.infer<typeof envSchema>;
@@ -52,6 +94,18 @@ function parseEnvironmentVariables(
         // Treat an empty value the same as an unset variable so optional
         // fields fall back to their defaults instead of becoming "" or 0.
         vars[key] = value === "" ? undefined : value;
+    }
+
+    if (vars.ENVIRONMENT === "production") {
+        const missingBindings = productionRequiredEnvVars.filter(
+            (key) => !vars[key],
+        );
+
+        if (missingBindings.length > 0) {
+            throw new Error(
+                `Missing required production bindings: ${missingBindings.join(", ")}`,
+            );
+        }
     }
 
     return envSchema.parse(vars);

@@ -32,10 +32,6 @@ export function bootstrapModelClients(
     const provider = embeddingProviderForEnvironment(parsedEnvVariables.ENVIRONMENT);
 
     if (provider === "google") {
-        if (!parsedEnvVariables.GEMINI_API_KEY) {
-            throw new Error("'GEMINI_API_KEY' environment variable is missing");
-        }
-
         const googleGenAI = new GoogleGenAI({ apiKey: parsedEnvVariables.GEMINI_API_KEY });
 
         return {

@@ -5,25 +5,7 @@ import type { PaymentGatewayClient } from "../runtime/contracts.ts";
 import { stripeCustomerKey, stripeSubscriptionKey } from "../runtime/kvKeys.ts";
 
 export class StripePaymentGatewayClient implements PaymentGatewayClient {
-    constructor(private stripe: Stripe, private redis: Redis) {
-        if (parsedEnvVariables.ENVIRONMENT === "production") {
-            if (!parsedEnvVariables.PRO_SUBSCRIPTION_PRICE_ID) {
-                throw new Error("'PRO_SUBSCRIPTION_PRICE_ID' environment variable is missing");
-            }
-
-            if (!parsedEnvVariables.STRIPE_WEBHOOK_SECRET) {
-                throw new Error("'STRIPE_WEBHOOK_SECRET' environment variable is missing");
-            }
-
-            if (!parsedEnvVariables.SUCCESSFUL_SUBSCRIPTION_REDIRECT_URL) {
-                throw new Error("'SUCCESSFUL_SUBSCRIPTION_REDIRECT_URL' environment variable is missing");
-            }
-
-            if (!parsedEnvVariables.CANCEL_SUBSCRIPTION_REDIRECT_URL) {
-                throw new Error("'CANCEL_SUBSCRIPTION_REDIRECT_URL' environment variable is missing");
-            }
-        }
-    }
+    constructor(private stripe: Stripe, private redis: Redis) { }
 
     async getCustomerId(userEmail: string) {
         const customerRecordKey = stripeCustomerKey(userEmail);
