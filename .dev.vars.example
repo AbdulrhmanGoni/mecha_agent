@@ -1,0 +1,81 @@
+# Copy this file to .dev.vars and fill in the values you want to exercise.
+# Wrangler loads .dev.vars automatically for local development.
+
+ENVIRONMENT=development
+
+# --- Core runtime -----------------------------------------------------------
+
+# Required for auth. A dev-only fallback is used when this is unset and
+# ENVIRONMENT is not "production".
+JWT_SECRET_KEY=
+
+# Public origin used by QStash to call the Worker. QStash itself is optional
+# locally; background-task publishing is skipped when URL/token are unset.
+# The default points at the host Worker from inside the QStash container.
+SERVER_URL=http://host.docker.internal:8787
+
+# Public web client origin substituted into outbound mail links at send time.
+# Required in production; when unset locally the template keeps its {APP_URL}
+# placeholder.
+CLIENT_URL=http://localhost:5173
+
+# Local QStash container defaults. These are the development server's
+# well-known credentials, not secrets. Leave the URL/token empty to disable
+# background-task publishing locally.
+QSTASH_URL=http://127.0.0.1:6666
+QSTASH_TOKEN=eyJVc2VySUQiOiJkZWZhdWx0VXNlciIsIlBhc3N3b3JkIjoiZGVmYXVsdFBhc3N3b3JkIn0=
+QSTASH_CURRENT_SIGNING_KEY=sig_7kYjw48mhY7kAjqNGcy6cr29RJ6r
+QSTASH_NEXT_SIGNING_KEY=sig_5ZB6DVzB1wjE8S6rZ7eenA8Pdnhs
+
+# --- Database / vector database --------------------------------------------
+
+# Postgres is reached through the HYPERDRIVE binding. In local development
+# Wrangler uses `localConnectionString` from wrangler.jsonc.
+VECTOR_DB_HOST=localhost
+VECTOR_DB_PORT=6333
+VECTOR_DB_API_KEY=
+
+# --- Upstash Redis ----------------------------------------------------------
+
+# Local development uses the Upstash-compatible REST proxy from
+# docker-compose-dev.yml. Replace both values with a dedicated Upstash database
+# for staging and production.
+UPSTASH_REDIS_REST_URL=http://127.0.0.1:8079
+UPSTASH_REDIS_REST_TOKEN=local-redis-token
+
+# Integration-test credentials. Use a disposable database, never the Worker's
+# staging or production database.
+UPSTASH_TEST_REDIS_REST_URL=http://127.0.0.1:8078
+UPSTASH_TEST_REDIS_REST_TOKEN=testing-redis-token
+
+# --- LLM / embeddings -------------------------------------------------------
+
+# Development uses Ollama; production uses Gemini.
+OLLAMA_HOST=http://127.0.0.1:11434
+MODEL_NAME=qwen2.5:3b-instruct
+EMBEDDING_MODEL_NAME=all-minilm:l6-v2
+GEMINI_API_KEY=
+
+# --- Object storage ---------------------------------------------------------
+
+OBJECT_STORAGE_ACCESS_TOKEN=
+
+# --- Mail -------------------------------------------------------------------
+
+# The Worker uses Mailjet's HTTP API. Without a key it logs mails in
+# development instead of sending them.
+MAIL_SENDER_USER=
+MAIL_SENDER_PASS=
+MAIL_SENDER_KEY=
+
+# --- Subscriptions ----------------------------------------------------------
+
+PRO_SUBSCRIPTION_PRICE_ID=
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+SUCCESSFUL_SUBSCRIPTION_REDIRECT_URL=
+CANCEL_SUBSCRIPTION_REDIRECT_URL=
+
+# --- Observability ----------------------------------------------------------
+
+SENTRY_DSN=

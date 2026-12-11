@@ -1,8 +1,8 @@
+import type { Redis } from "@upstash/redis";
 import { bearerAuth } from "hono/bearer-auth";
 import { JwtService } from "./JwtService.ts";
-import { type Client as PostgresClient } from "deno.land/x/postgres";
+import { publishedAgentOwnerKey } from "../runtime/kvKeys.ts";
 import apiKeysResponseMessages from "../constant/response-messages/apiKeysResponsesMessages.ts";
-import parsedEnvVariables from "../configurations/parseEnvironmentVariables.ts";
 import { Context } from "hono";
 import { MiddlewareHandler, Next } from "hono/types";
 import { ApiKeysService } from "./ApiKeysService.ts";
@@ -15,15 +15,9 @@ type GuardRouteOptions = {
 export class GuardService {
     constructor(
         private readonly jwtService: JwtService,
-        private readonly kv: Deno.Kv,
+        private readonly redis: Redis,
         private readonly apiKeysService: ApiKeysService,
-    ) {
-        if (parsedEnvVariables.ENVIRONMENT === "production") {
-            if (!parsedEnvVariables.METRICS_SCRAPPER_TOKEN) {
-                throw new Error("METRICS_SCRAPPER_TOKEN is not set in production environment");
-            }
-        }
-    }
+    ) { }
 
     guardRoute({ permissions, sudoOnly }: GuardRouteOptions): MiddlewareHandler {
         return async (c, next) => {
@@ -88,31 +82,14 @@ export class GuardService {
         })(c, next)
     }
 
-    guardMetricsRoute() {
-        if (parsedEnvVariables.ENVIRONMENT === "production") {
-            return bearerAuth({
-                verifyToken: (token) => {
-                    return token === parsedEnvVariables.METRICS_SCRAPPER_TOKEN
-                },
-                noAuthenticationHeaderMessage: { error: "Authentication header is missing" },
-                invalidAuthenticationHeaderMessage: { error: "Invalid authentication header" },
-                invalidTokenMessage: (c) => (
-                    { error: c.get("auth-error-message") || "You are unauthorized" }
-                ),
-            })
-        }
-
-        return (_c: Context, next: Next) => next()
-    }
-
     async publicAgentCheck(c: Context, next: Next) {
         const agentId = c.req.query("agentId") as string;
-        const record = await this.kv.get<string>(["published_agent_owner", agentId])
-        if (!record.value) {
+        const ownerEmail = await this.redis.get<string>(publishedAgentOwnerKey(agentId))
+        if (!ownerEmail) {
             return c.json({ error: "Agent not found" }, 404)
         }
 
-        c.set("userEmail", record.value)
+        c.set("userEmail", ownerEmail)
         await next()
     }
 }

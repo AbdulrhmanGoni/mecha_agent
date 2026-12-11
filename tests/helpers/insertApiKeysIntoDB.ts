@@ -1,8 +1,8 @@
-import { Client as PostgresClient } from "deno.land/x/postgres";
+import type { TestDatabase } from "./testDatabase.ts";
 import generateApiKeySecret from "../../src/helpers/generateApiKeySecret.ts";
 
 export default async function insertApiKeysIntoDB(
-    { db, keys }: { db: PostgresClient, keys: (CreateApiKeyInput & { status?: ApiKeyStatus })[] }
+    { db, keys }: { db: TestDatabase, keys: (CreateApiKeyInput & { status?: ApiKeyStatus })[] }
 ) {
     const fields = `secret_hash, key_name, expiration_date, permissions, user_email, status`;
     const fieldsCount = fields.split(",")

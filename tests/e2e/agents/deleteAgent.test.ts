@@ -1,14 +1,14 @@
-import { it, afterAll, describe } from "@std/testing/bdd";
-import { expect } from "@std/expect";
+import { it, afterAll, describe } from "vitest";
+import { expect } from "vitest";
 import { getRandomMockAgent } from "../../mock/data/mockAgents.ts";
 import AgentsResponseMessages from "../../../src/constant/response-messages/agentsResponsesMessages.ts";
 import { MechaTester } from "../../helpers/mechaTester.ts";
-import { Client as PostgresClient } from "deno.land/x/postgres";
+import type { TestDatabase } from "../../helpers/testDatabase.ts";
 import insertUserIntoDB from "../../helpers/insertUserIntoDB.ts";
 import { fakeUserEmail, testingUserCredentials } from "../../mock/data/mockUsers.ts";
 import insertAgentsIntoDB from "../../helpers/insertAgentsIntoDB.ts";
 
-export default function deleteAgent({ db }: { db: PostgresClient }) {
+export default function deleteAgent({ db }: { db: TestDatabase }) {
     const endpoint = "/api/agents/:id";
 
     describe(`Testing 'DELETE ${endpoint}' endpoint`, () => {

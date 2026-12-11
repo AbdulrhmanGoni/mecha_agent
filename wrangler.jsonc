@@ -1,0 +1,78 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mecha-agent-server",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-03",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "triggers": {
+    "crons": [
+      "0 0 * * *"
+    ]
+  },
+  "observability": {
+    "enabled": true
+  },
+  "dev": {
+    "port": 8787
+  },
+  "vars": {
+    "ENVIRONMENT": "production",
+    "SERVER_URL": "https://mecha-agent-server.abdulrhmangoni.workers.dev",
+    "CLIENT_URL": "https://mecha-agent.netlify.app",
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "cec966d3680d4cbe8c664903416f6c7a",
+      "localConnectionString": "postgres://localdev:localdev-pass@localhost:5432/mecha_agent"
+    }
+  ],
+  "env": {
+    "staging": {
+      "name": "mecha-agent-server-staging",
+      "vars": {
+        "ENVIRONMENT": "production",
+        "SERVER_URL": "https://mecha-agent-server-staging.abdulrhmangoni.workers.dev",
+        "CLIENT_URL": "https://mecha-agent-staging.abdulrhmangoni.workers.dev",
+        "MODEL_NAME": "gemini-3.5-flash-lite",
+        "EMBEDDING_MODEL_NAME": "gemini-embedding-2"
+      },
+      "hyperdrive": [
+        {
+          "binding": "HYPERDRIVE",
+          "id": "7f7656f4a8a645188fb6fc50979535c2",
+          "localConnectionString": "postgres://localdev:localdev-pass@localhost:5432/mecha_agent"
+        }
+      ],
+      "triggers": {
+        "crons": [
+          "0 0 * * *"
+        ]
+      },
+      "observability": {
+        "enabled": true
+      }
+    },
+    "testing": {
+      "name": "mecha-agent-server-testing",
+      "main": "src/worker/testing.ts",
+      "vars": {
+        "ENVIRONMENT": "testing",
+        "SERVER_URL": "http://127.0.0.1:8787",
+        "CLIENT_URL": "http://localhost:5173"
+      },
+      "hyperdrive": [
+        {
+          "binding": "HYPERDRIVE",
+          "id": "00000000000000000000000000000000",
+          "localConnectionString": "postgres://testing-username:testing-password@127.0.0.1:10002/testing_mecha_agent?sslmode=disable"
+        }
+      ],
+      "observability": {
+        "enabled": false
+      }
+    }
+  }
+}

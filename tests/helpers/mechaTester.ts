@@ -1,6 +1,22 @@
-import parsedEnvVariables from "../../src/configurations/parseEnvironmentVariables.ts";
+import process from "node:process";
+import { initializeEnvVariables } from "../../src/configurations/parseEnvironmentVariables.ts";
 import { inferencePermission, readPermission, writePermission } from "../../src/constant/permissions.ts";
 import { JwtService } from "../../src/services/JwtService.ts";
+
+/**
+ * The Worker runs in a separate process with `.dev.vars.testing`. The Vitest
+ * process loads `docker/.env.testing`, so the shared helpers initialize the
+ * environment snapshot once with the same values (and local-only fallbacks).
+ */
+initializeEnvVariables({
+    ENVIRONMENT: "testing",
+    VECTOR_DB_HOST: "127.0.0.1",
+    VECTOR_DB_PORT: "10003",
+    JWT_SECRET_KEY: "any-random-JWT_SECRET_KEY",
+    ...process.env,
+});
+
+const baseUrl = process.env.E2E_BASE_URL ?? "http://127.0.0.1:8787";
 
 const jwtService = new JwtService();
 await jwtService.init();
@@ -26,7 +42,6 @@ export class MechaTester {
 }
 
 class MechaRequest {
-    private _url: string = `http://localhost:${parsedEnvVariables.SERVER_PORT}`;
     private _headers: Record<string, string> | undefined;
     private _body: RequestInit["body"] | undefined;
 
@@ -55,7 +70,7 @@ class MechaRequest {
             userEmail: this.userEmail,
         });
 
-        const response = await fetch(this._url + this._endpoint, {
+        const response = await fetch(baseUrl + this._endpoint, {
             method: this._method,
             headers: {
                 ...this._headers,

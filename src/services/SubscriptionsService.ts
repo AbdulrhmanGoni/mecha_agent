@@ -1,10 +1,12 @@
-import { StripePaymentGatewayClient } from "../configurations/stripePaymentGatewayClient.ts";
-import Stripe from "stripe";
+import type { Redis } from "@upstash/redis";
+import type Stripe from "stripe";
+import type { PaymentGatewayClient } from "../runtime/contracts.ts";
+import { stripeCustomerKey, stripeSubscriptionKey } from "../runtime/kvKeys.ts";
 
 export class SubscriptionsService {
     constructor(
-        private stripePaymentGatewayClient: StripePaymentGatewayClient,
-        private kvStoreClient: Deno.Kv,
+        private stripePaymentGatewayClient: PaymentGatewayClient,
+        private redis: Redis,
     ) { }
 
     async createSubscriptionSession(userEmail: string, plan: Plan) {
@@ -23,9 +25,9 @@ export class SubscriptionsService {
 
     async onCheckoutSuccess(userEmail: string, sessionId: string) {
         if (await this.stripePaymentGatewayClient.verifyCheckoutSession(sessionId)) {
-            const { value } = await this.kvStoreClient.get<string>(["stripe", "customers", userEmail]);
-            if (value) {
-                await this.stripePaymentGatewayClient.syncCustomerSubscription(value);
+            const customerId = await this.redis.get<string>(stripeCustomerKey(userEmail));
+            if (customerId) {
+                await this.stripePaymentGatewayClient.syncCustomerSubscription(customerId);
             }
             return true
         }
@@ -33,11 +35,11 @@ export class SubscriptionsService {
     }
 
     async getUserSubscriptionData(userEmail: string) {
-        const customerId = await this.kvStoreClient.get<string>(["stripe", "customers", userEmail])
-        if (customerId.value) {
-            const subscription = await this.kvStoreClient.get<CustomerSubscription>(["stripe", "subscriptions", customerId.value])
-            if (subscription.value && subscription.value.status != "none") {
-                return subscription.value
+        const customerId = await this.redis.get<string>(stripeCustomerKey(userEmail))
+        if (customerId) {
+            const subscription = await this.redis.get<CustomerSubscription>(stripeSubscriptionKey(customerId))
+            if (subscription && subscription.status != "none") {
+                return subscription
             }
         }
         return null

@@ -1,4 +1,4 @@
-import { type Client as PostgresClient } from "deno.land/x/postgres";
+import type { DatabaseClient } from "../runtime/contracts.ts";
 import { LLMService } from "./LLMService.ts";
 import { VectorDatabaseService } from "./VectorDatabaseService.ts";
 import contextTemplate from "../helpers/contextTemplate.ts";
@@ -6,7 +6,7 @@ import systemMessageTemplate from "../helpers/systemMessageTemplate.ts";
 
 export class ChatsService {
     constructor(
-        private readonly dbClient: PostgresClient,
+        private readonly dbClient: DatabaseClient,
         private readonly vectorDatabaseService: VectorDatabaseService,
         private readonly llmService: LLMService,
     ) { }

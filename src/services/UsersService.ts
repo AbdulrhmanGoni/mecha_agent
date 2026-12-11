@@ -1,8 +1,11 @@
-import { type Client as PostgresClient } from "deno.land/x/postgres";
+import type { Redis } from "@upstash/redis";
+import type { DatabaseClient } from "../runtime/contracts.ts";
+import { getInferenceSummary } from "../runtime/inferences.ts";
 import { PasswordHasher } from "../helpers/passwordHasher.ts";
 import { ObjectStorageService } from "./ObjectStorageService.ts";
 import { plans } from "../constant/plans.ts";
 import { SubscriptionsService } from "./SubscriptionsService.ts";
+import type { QStashClient } from "../configurations/qStashClient.ts";
 
 const userRowFieldsNamesMap: Record<string, string> = {
     lastSignIn: "last_sign_in",
@@ -10,10 +13,11 @@ const userRowFieldsNamesMap: Record<string, string> = {
 
 export class UsersService {
     constructor(
-        private readonly dbClient: PostgresClient,
+        private readonly dbClient: DatabaseClient,
         private readonly objectStorage: ObjectStorageService,
-        private readonly kvStore: Deno.Kv,
+        private readonly redis: Redis,
         private readonly subscriptionsService: SubscriptionsService,
+        private readonly qStashClient: QStashClient,
     ) { }
 
     async create(userInput: SignUpUserInput) {
@@ -86,18 +90,17 @@ export class UsersService {
         if (rows[0]) {
             const subscription = await this.subscriptionsService.getUserSubscriptionData(email)
             const userPlan = subscription ? subscription.planName : "Free"
-            const userInferences = await this.kvStore.get<bigint>(["inferences", email])
-            const lastWeekInferences = await this.kvStore.get<number[]>(["last-week-inferences", email])
+            const inferences = await getInferenceSummary(this.redis, email)
 
             return {
                 ...rows[0],
                 email,
                 subscription,
                 todayInference: {
-                    current: Number(userInferences.value || 0),
+                    current: inferences.current,
                     max: plans.find((p) => p.planName === userPlan)?.maxInferencesPerDay
                 },
-                lastWeekInferences: lastWeekInferences.value || [],
+                lastWeekInferences: inferences.lastWeek,
             }
         }
 
@@ -139,10 +142,12 @@ export class UsersService {
         });
 
         if (rowCount) {
-            if (oldAvatar) {
-                this.objectStorage.deleteAvatars(oldAvatar);
-            }
             await transaction.commit();
+
+            if (oldAvatar) {
+                await this.objectStorage.deleteAvatars(oldAvatar);
+            }
+
             return true
         }
 
@@ -168,22 +173,26 @@ export class UsersService {
         });
 
         if (userDeleted) {
-            const aSecond = 1000;
-            const aMinute = aSecond * 60;
-            const enqueueingResult = await this.kvStore.enqueue(
+            const enqueued = await this.qStashClient.enqueue(
+                "background-tasks",
                 { task: "delete_user_legacy", payload: { userEmail: email } },
-                {
-                    keysIfUndelivered: [["delete_user_legacy", email, Date.now()]],
-                    backoffSchedule: [aSecond * 10, aMinute, aMinute * 5, aMinute * 15],
-                    delay: aSecond * 30,
-                },
+                { delay: 30 },
             );
 
-            if (enqueueingResult.ok) {
+            if (enqueued) {
                 return true;
             }
 
-            throw new Error(`Failed to enqueue user deletion task for '${email}'`);
+            if (this.qStashClient.configured) {
+                throw new Error(`Failed to enqueue user deletion task for '${email}'`);
+            }
+
+            // Local development can run without QStash. The user is deleted,
+            // but the delayed legacy-data cleanup is skipped.
+            console.warn(
+                `QStash is not configured; skipping legacy cleanup for '${email}'.`,
+            );
+            return true;
         }
 
         return false

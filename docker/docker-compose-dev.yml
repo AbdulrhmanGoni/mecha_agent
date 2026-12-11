@@ -1,26 +1,4 @@
 services:
-  dev_server:
-    build:
-      context: ../
-      dockerfile: docker/ServerDockerfile
-    container_name: dev_server_container
-    ports:
-      - 10000:10000
-      - 8989:8989
-    command: deno run -N -E -R -W --allow-sys --allow-ffi --watch --unstable-kv --unstable-cron src/server.ts
-    image: mecha_agent_server:dev
-    volumes:
-      - ../src:/mecha-agent-server/src:ro
-      - dev_kv_data:/deno-dir/location_data
-    env_file:
-      - .env.development
-    networks:
-      - development-network
-    depends_on:
-      - dev_database
-      - dev_vector_database
-      - dev_ollama
-
   dev_database:
     image: postgres:17.3
     container_name: dev_database_container
@@ -35,17 +13,43 @@ services:
     networks:
       - development-network
 
-  dev_qstash: 
+  dev_qstash:
     image: public.ecr.aws/upstash/qstash:latest
     container_name: dev_qstash_container
     command: qstash dev --port 6666
     ports:
       - 6666:6666
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - development-network
+
+  dev_redis:
+    image: redis:7.4-alpine
+    container_name: dev_redis_container
+    ports:
+      - 6379:6379
+    volumes:
+      - dev_redis_data:/data
+    networks:
+      - development-network
+
+  dev_redis_rest:
+    image: hiett/serverless-redis-http:latest
+    container_name: dev_redis_rest_container
+    ports:
+      - 8079:80
+    environment:
+      - SRH_MODE=env
+      - SRH_TOKEN=local-redis-token
+      - SRH_CONNECTION_STRING=redis://dev_redis:6379
+    depends_on:
+      - dev_redis
     networks:
       - development-network
 
   dev_vector_database:
-    image: qdrant/qdrant:v1.13.3
+    image: qdrant/qdrant:latest
     container_name: dev_vector_database_container
     ports:
       - 6333:6333
@@ -56,52 +60,16 @@ services:
     networks:
       - development-network
 
-  dev_ollama:
-    image: ollama/ollama
-    container_name: dev_ollama_container
-    volumes:
-      - ollama_data:/root/.ollama
-    restart: always
-    networks:
-      - development-network
-    environment:
-      - OLLAMA_HOST=0.0.0.0
-
-  dev_prometheus:
-    image: prom/prometheus:v3.2.1
-    container_name: dev_prometheus_container
-    ports:
-      - 9090:9090
-    volumes:
-      - dev_prometheus_data:/prometheus
-      - ./configs/prometheus.yml:/etc/prometheus/prometheus.yml
-    networks:
-      - development-network
-    depends_on:
-      - dev_server
-
-  dev_grafana:
-    image: grafana/grafana:11.6.0
-    container_name: dev_grafana_container
-    ports:
-      - 4444:3000
-    volumes:
-      - dev_grafana_data:/var/lib/grafana
-    networks:
-      - development-network
-    depends_on:
-      - dev_prometheus
-
   dev-stripe-cli:
     image: stripe/stripe-cli:latest
     container_name: dev_stripe_cli_container
-    command: listen -f dev_server:10000/api/subscriptions/webhook
+    command: listen --all-snapshot -f host.docker.internal:8787/api/subscriptions/webhook
     volumes:
       - dev_stripe_config:/root/.config/stripe
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - development-network
-    depends_on:
-      - dev_server
 
 networks:
   development-network:
@@ -109,9 +77,6 @@ networks:
 
 volumes:
   dev_database_storage:
-  ollama_data:
   qdrant_storage:
-  dev_kv_data:
-  dev_prometheus_data:
-  dev_grafana_data:
+  dev_redis_data:
   dev_stripe_config:

@@ -1,5 +1,7 @@
+import type { Redis } from "@upstash/redis";
 import { plans } from "../constant/plans.ts";
-import { type Client as PostgresClient } from "deno.land/x/postgres";
+import type { DatabaseClient } from "../runtime/contracts.ts";
+import { publishedAgentOwnerKey } from "../runtime/kvKeys.ts";
 import { ObjectStorageService } from "./ObjectStorageService.ts";
 import { SubscriptionsService } from "./SubscriptionsService.ts";
 import { QStashClient } from "../configurations/qStashClient.ts";
@@ -16,9 +18,9 @@ const agentRowFieldsNamesMap: Record<string, string> = {
 
 export class AgentsService {
     constructor(
-        private dbClient: PostgresClient,
+        private dbClient: DatabaseClient,
         private objectStorageService: ObjectStorageService,
-        private kvStore: Deno.Kv,
+        private redis: Redis,
         private readonly subscriptionsService: SubscriptionsService,
         private qStashClient: QStashClient,
     ) { }
@@ -126,7 +128,7 @@ export class AgentsService {
         await transaction.commit();
 
         if (deletedAgent.avatar) {
-            this.qStashClient.enqueue(
+            await this.qStashClient.enqueue(
                 "background-tasks",
                 { task: "delete_avatars_from_object_storage" },
                 { delay: 7 }
@@ -172,10 +174,12 @@ export class AgentsService {
         })
 
         if (updateResult.rowCount) {
-            if (oldAvatar) {
-                this.objectStorageService.deleteAvatars(oldAvatar);
-            }
             await transaction.commit();
+
+            if (oldAvatar) {
+                await this.objectStorageService.deleteAvatars(oldAvatar);
+            }
+
             return true
         }
 
@@ -211,11 +215,11 @@ export class AgentsService {
         })
 
         if (!!userUpdated && !!agentUpdated) {
-            const publishedAgentRecordKey = ["published_agent_owner", agentId]
+            const publishedAgentRecordKey = publishedAgentOwnerKey(agentId)
             if (isAlreadyPublished) {
-                await this.kvStore.delete(publishedAgentRecordKey)
+                await this.redis.del(publishedAgentRecordKey)
             } else {
-                await this.kvStore.set(publishedAgentRecordKey, userEmail)
+                await this.redis.set(publishedAgentRecordKey, userEmail)
             }
 
             await transaction.commit()

@@ -1,0 +1,42 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022"],
+    "types": ["@cloudflare/workers-types", "node"],
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": [
+    "src/**/*.ts",
+    "types/global.d.ts",
+    "types/users.d.ts",
+    "types/instructions.d.ts",
+    "types/apiKeys.d.ts",
+    "types/agents.d.ts",
+    "types/subscriptions.d.ts",
+    "types/chats.d.ts",
+    "scripts/**/*.ts",
+    "tests/runtime/**/*.ts",
+    "tests/kv/**/*.ts",
+    "tests/services/**/*.ts",
+    "tests/unit/**/*.ts",
+    "tests/e2e/**/*.ts",
+    "tests/helpers/**/*.ts",
+    "tests/mock/**/*.ts",
+    "vitest.config.ts",
+    "vitest.e2e.config.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    ".wrangler"
+  ]
+}

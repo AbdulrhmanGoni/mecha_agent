@@ -1,19 +1,9 @@
 import z from "zod";
-import { parseEnvironmentVariables } from "../helpers/parseEnvironmentVariables.ts";
 
 export const envSchema = z.object({
     ENVIRONMENT: z.enum(["testing", "production", "development"]),
 
     GEMINI_API_KEY: z.string().optional(),
-
-    SERVER_PORT: z.coerce.number().default(10000),
-
-    DB_PORT: z.coerce.number().optional(),
-    DB_HOST: z.string(),
-    DB_NAME: z.string(),
-    DB_USERNAME: z.string(),
-    DB_PASSWORD: z.string(),
-    DB_REQUIRE_SSL_MODE: z.string().optional(),
 
     VECTOR_DB_PORT: z.coerce.number().optional(),
     VECTOR_DB_HOST: z.string(),
@@ -28,29 +18,83 @@ export const envSchema = z.object({
 
     JWT_SECRET_KEY: z.string(),
 
+    CLIENT_URL: z.string().optional(),
+
     STRIPE_SECRET_KEY: z.string().optional(),
     STRIPE_WEBHOOK_SECRET: z.string().optional(),
     PRO_SUBSCRIPTION_PRICE_ID: z.string().optional(),
     SUCCESSFUL_SUBSCRIPTION_REDIRECT_URL: z.string().optional(),
     CANCEL_SUBSCRIPTION_REDIRECT_URL: z.string().optional(),
 
-    SENTRY_DSN: z.string().optional(),
-
-    MAIL_SENDER_HOST: z.string().optional(),
-    MAIL_SENDER_PORT: z.string().optional(),
     MAIL_SENDER_USER: z.string().optional(),
     MAIL_SENDER_PASS: z.string().optional(),
     MAIL_SENDER_KEY: z.string().optional(),
 
-    METRICS_SCRAPPER_TOKEN: z.string().optional(),
-
-    QSTASH_URL: z.string(),
-    QSTASH_TOKEN: z.string(),
-    SERVER_URL: z.string(),
+    QSTASH_URL: z.string().default(""),
+    QSTASH_TOKEN: z.string().default(""),
+    SERVER_URL: z.string().default(""),
     QSTASH_NEXT_SIGNING_KEY: z.string().default(""),
     QSTASH_CURRENT_SIGNING_KEY: z.string().default(""),
 });
 
-const parsedEnvVariables = parseEnvironmentVariables(envSchema);
+export type EnvironmentVariables = z.infer<typeof envSchema>;
 
-export default parsedEnvVariables
+let source: Record<string, string | undefined> | undefined;
+let cached: EnvironmentVariables | undefined;
+
+function parseEnvironmentVariables(
+    values: Record<string, string | undefined>,
+): EnvironmentVariables {
+    const vars: Record<string, string | undefined> = {};
+
+    for (const key in envSchema.shape) {
+        const value = values[key];
+        // Treat an empty value the same as an unset variable so optional
+        // fields fall back to their defaults instead of becoming "" or 0.
+        vars[key] = value === "" ? undefined : value;
+    }
+
+    return envSchema.parse(vars);
+}
+
+/**
+ * Seeds the environment snapshot for the current isolate.
+ *
+ * The Worker calls this once per request with its bindings, and the Node test
+ * harness calls it once with the local test values.
+ */
+export function initializeEnvVariables(
+    values: Record<string, string | undefined>,
+): void {
+    source = values;
+    cached = undefined;
+}
+
+export function getEnvVariables(): EnvironmentVariables {
+    if (!source) {
+        throw new Error(
+            "Environment variables are not initialized. Call initializeEnvVariables() before using parsedEnvVariables.",
+        );
+    }
+
+    cached ??= parseEnvironmentVariables(source);
+
+    return cached;
+}
+
+export function resetEnvVariablesForTests(): void {
+    source = undefined;
+    cached = undefined;
+}
+
+/**
+ * A lazy proxy keeps module-level imports side-effect free. Runtime-specific
+ * entrypoints initialize the source before any value is read.
+ */
+export const parsedEnvVariables = new Proxy({} as EnvironmentVariables, {
+    get(_target, property) {
+        return getEnvVariables()[property as keyof EnvironmentVariables];
+    },
+});
+
+export default parsedEnvVariables;

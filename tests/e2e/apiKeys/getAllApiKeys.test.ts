@@ -1,14 +1,14 @@
-import { afterAll, describe, it } from "@std/testing/bdd";
-import { expect } from "@std/expect";
+import { afterAll, describe, it } from "vitest";
+import { expect } from "vitest";
 import { MechaTester } from "../../helpers/mechaTester.ts";
-import { Client as PostgresClient } from "deno.land/x/postgres";
+import type { TestDatabase } from "../../helpers/testDatabase.ts";
 import { fakeUserEmail, testingUserCredentials } from "../../mock/data/mockUsers.ts";
 import insertUserIntoDB from "../../helpers/insertUserIntoDB.ts";
 import { newApiKeyInput } from "../../mock/data/mockApiKeys.ts";
 import { uuidMatcher } from "../../helpers/uuidMatcher.ts";
 import insertApiKeysIntoDB from "../../helpers/insertApiKeysIntoDB.ts";
 
-export default function getAllApiKeysTests({ db }: { db: PostgresClient }) {
+export default function getAllApiKeysTests({ db }: { db: TestDatabase }) {
     const endpoint = "/api/api-keys";
 
     describe(`Testing 'GET ${endpoint}' route`, () => {

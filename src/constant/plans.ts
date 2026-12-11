@@ -6,13 +6,15 @@ export const plans: Plan[] = [
         maxPublishedAgentsCount: 1,
         maxInferencesPerDay: 100,
         subscriptionCostPerMonth: 0,
-        priceId: ""
+        priceId: "",
     },
     {
         planName: "Pro",
         maxPublishedAgentsCount: 5,
         maxInferencesPerDay: 500,
         subscriptionCostPerMonth: 4.99,
-        priceId: parsedEnvVariables.PRO_SUBSCRIPTION_PRICE_ID as string
+        get priceId() {
+            return parsedEnvVariables.PRO_SUBSCRIPTION_PRICE_ID || "";
+        },
     },
-] 
+];

@@ -1,5 +1,11 @@
 .env**
 !.env.example
 !.env.testing
+.dev.vars
+!.dev.vars.example
 .vscode
 **/html-mails-templates/*.min.txt
+node_modules/
+.wrangler/
+dist/
+db/schema.sql

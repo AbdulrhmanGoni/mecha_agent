@@ -1,7 +1,7 @@
-import { afterAll, describe, it } from "@std/testing/bdd";
-import { expect } from "@std/expect";
+import { afterAll, describe, it } from "vitest";
+import { expect } from "vitest";
 import { MechaTester } from "../../helpers/mechaTester.ts";
-import { Client as PostgresClient } from "deno.land/x/postgres";
+import type { TestDatabase } from "../../helpers/testDatabase.ts";
 import { fakeUserEmail, testingUserCredentials } from "../../mock/data/mockUsers.ts";
 import insertUserIntoDB from "../../helpers/insertUserIntoDB.ts";
 import { newApiKeyInput } from "../../mock/data/mockApiKeys.ts";
@@ -13,7 +13,7 @@ type SuccessfulApiKeyCreationResult = {
     record: ResultApiKeyRecord;
 }
 
-export default function createApiKeyTests({ db }: { db: PostgresClient }) {
+export default function createApiKeyTests({ db }: { db: TestDatabase }) {
     const endpoint = "/api/api-keys";
 
     describe(`Testing 'POST ${endpoint}' route`, () => {
@@ -136,8 +136,6 @@ export default function createApiKeyTests({ db }: { db: PostgresClient }) {
                 })
                 .send()
 
-            const res = await response.json<{ error: string }>();
-
             expect(response.object.status).toBe(400);
         });
 
@@ -150,8 +148,6 @@ export default function createApiKeyTests({ db }: { db: PostgresClient }) {
                     maxAgeInDays: 10,
                 })
                 .send()
-
-            const res = await response.json<{ error: string }>();
 
             expect(response.object.status).toBe(400);
         });
@@ -166,8 +162,6 @@ export default function createApiKeyTests({ db }: { db: PostgresClient }) {
                     maxAgeInDays: 10,
                 })
                 .send()
-
-            const res = await response.json<{ error: string }>();
 
             expect(response.object.status).toBe(400);
         });

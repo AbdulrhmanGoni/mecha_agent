@@ -3,7 +3,12 @@ import { EmbeddingService } from "./EmbeddingService.ts";
 import { VectorDatabaseService } from "./VectorDatabaseService.ts";
 import { InstructionsService } from "./InstructionsService.ts";
 import { LLMService } from "./LLMService.ts";
-import { Client as PostgresClient } from "deno.land/x/postgres";
+import type { Redis } from "@upstash/redis";
+import type {
+    DatabaseClient,
+    MailsSender,
+    PaymentGatewayClient,
+} from "../runtime/contracts.ts";
 import { ApiKeysService } from "./ApiKeysService.ts";
 import { JwtService } from "./JwtService.ts";
 import { AuthService } from "./AuthService.ts";
@@ -15,20 +20,19 @@ import { DatasetsService } from "./DatasetsService.ts";
 import { UsersService } from "./UsersService.ts";
 import { SubscriptionsService } from "./SubscriptionsService.ts";
 import { BackgroundTasksService } from "./BackgroundTasksService.ts";
-import { MailsSenderService } from "./MailsSenderService.ts";
-import { StripePaymentGatewayClient } from "../configurations/stripePaymentGatewayClient.ts";
 import { UTApi } from "uploadthing/server";
 import { QStashClient } from "../configurations/qStashClient.ts";
 
 type ServicesDependencies = {
     vectorDatabaseClient: QdrantClient;
-    databaseClient: PostgresClient;
+    databaseClient: DatabaseClient;
     embeddingClient: EmbeddingClientInterface;
     llmClient: LLMClientInterface;
     utApi: UTApi;
-    kvStoreClient: Deno.Kv;
-    stripePaymentGatewayClient: StripePaymentGatewayClient;
+    redis: Redis;
+    stripePaymentGatewayClient: PaymentGatewayClient;
     qStashClient: QStashClient;
+    mailsSender: MailsSender;
 }
 
 export async function bootstrapServices(dependencies: ServicesDependencies) {
@@ -44,28 +48,32 @@ export async function bootstrapServices(dependencies: ServicesDependencies) {
 
     const subscriptionsService = new SubscriptionsService(
         dependencies.stripePaymentGatewayClient,
-        dependencies.kvStoreClient,
+        dependencies.redis,
     );
 
     const jwtService = new JwtService();
     await jwtService.init();
 
-    const usersService = new UsersService(dependencies.databaseClient, objectStorageService, dependencies.kvStoreClient, subscriptionsService);
+    const usersService = new UsersService(
+        dependencies.databaseClient,
+        objectStorageService,
+        dependencies.redis,
+        subscriptionsService,
+        dependencies.qStashClient,
+    );
 
     const chatsService = new ChatsService(dependencies.databaseClient, vectorDatabaseService, llmService);
 
     const apiKeysService = new ApiKeysService(dependencies.databaseClient);
 
-    const mailsSenderService = new MailsSenderService();
+    const authService = new AuthService(usersService, dependencies.mailsSender, dependencies.redis);
 
-    const authService = new AuthService(usersService, mailsSenderService, dependencies.kvStoreClient);
-
-    const guardService = new GuardService(jwtService, dependencies.kvStoreClient, apiKeysService);
+    const guardService = new GuardService(jwtService, dependencies.redis, apiKeysService);
 
     const agentsService = new AgentsService(
         dependencies.databaseClient,
         objectStorageService,
-        dependencies.kvStoreClient,
+        dependencies.redis,
         subscriptionsService,
         dependencies.qStashClient,
     );
@@ -73,12 +81,11 @@ export async function bootstrapServices(dependencies: ServicesDependencies) {
     const datasetsService = new DatasetsService(
         dependencies.databaseClient,
         instructionsService,
-        dependencies.kvStoreClient,
         dependencies.qStashClient,
     );
 
     const backgroundTasksService = new BackgroundTasksService(
-        dependencies.kvStoreClient,
+        dependencies.redis,
         dependencies.databaseClient,
         instructionsService,
         objectStorageService,
@@ -95,7 +102,7 @@ export async function bootstrapServices(dependencies: ServicesDependencies) {
         guardService,
         datasetsService,
         subscriptionsService,
-        mailsSenderService,
+        mailsSender: dependencies.mailsSender,
         backgroundTasksService,
     }
 };

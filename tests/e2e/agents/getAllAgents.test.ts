@@ -1,6 +1,6 @@
-import { afterAll, describe, it } from "@std/testing/bdd";
-import { expect } from "@std/expect";
-import { Client as PostgresClient } from "deno.land/x/postgres";
+import { afterAll, describe, it } from "vitest";
+import { expect } from "vitest";
+import type { TestDatabase } from "../../helpers/testDatabase.ts";
 import { MechaTester } from "../../helpers/mechaTester.ts";
 import { testingUserCredentials } from "../../mock/data/mockUsers.ts";
 import insertUserIntoDB from "../../helpers/insertUserIntoDB.ts";
@@ -8,7 +8,7 @@ import insertAgentsIntoDB from "../../helpers/insertAgentsIntoDB.ts";
 import mockAgents from "../../mock/data/mockAgents.ts";
 import { uuidMatcher } from "../../helpers/uuidMatcher.ts";
 
-export default function getAllAgents({ db }: { db: PostgresClient }) {
+export default function getAllAgents({ db }: { db: TestDatabase }) {
     const endpoint = "/api/agents";
 
     describe("Testing `GET /api/agents` endpoint", () => {

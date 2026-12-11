@@ -1,14 +1,39 @@
-import parsedEnvVariables from "../src/configurations/parseEnvironmentVariables.ts";
+import { existsSync } from "node:fs";
+import process from "node:process";
 
+const envFile = "docker/.env.development";
 
-const pullEmbeddingModelCommand = new Deno.Command("docker", {
-    args: ["exec", "-it", "dev_ollama_container", "ollama", "pull", `${parsedEnvVariables.EMBEDDING_MODEL_NAME}`],
-});
+if (existsSync(envFile)) {
+    process.loadEnvFile(envFile);
+}
 
-const pullLLMCommand = new Deno.Command("docker", {
-    args: ["exec", "-it", "dev_ollama_container", "ollama", "pull", `${parsedEnvVariables.MODEL_NAME}`],
-});
+const configuredHost = process.env.OLLAMA_HOST ?? "http://127.0.0.1:11434";
+const host = (
+    /^https?:\/\//.test(configuredHost)
+        ? configuredHost
+        : `http://${configuredHost}`
+).replace(/\/$/, "");
+const models = [
+    process.env.EMBEDDING_MODEL_NAME ?? "all-minilm:l6-v2",
+    process.env.MODEL_NAME ?? "qwen2.5:3b-instruct",
+];
 
-await pullEmbeddingModelCommand.spawn().output();
+for (const model of models) {
+    console.log(`Pulling '${model}' from ${host}...`);
 
-await pullLLMCommand.spawn().output();
+    const response = await fetch(`${host}/api/pull`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model, stream: false }),
+    });
+
+    if (!response.ok) {
+        throw new Error(
+            `Ollama rejected '${model}' (${response.status}): ${
+                await response.text()
+            }`,
+        );
+    }
+
+    console.log(`Pulled '${model}'.`);
+}

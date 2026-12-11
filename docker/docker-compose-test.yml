@@ -1,26 +1,4 @@
 services:
-  testing_server:
-    build:
-      context: ../
-      dockerfile: docker/ServerDockerfile
-    container_name: testing_server_container
-    ports:
-      - 10001:10001
-    command: deno run -N -E -R -W --allow-sys --allow-ffi --watch --unstable-kv --unstable-cron src/server.ts
-    image: mecha_agent_server:test
-    volumes:
-      - ../src:/mecha-agent-server/src:ro
-      - ../tests:/mecha-agent-server/tests:ro
-      - ../types:/mecha-agent-server/types:ro
-    env_file:
-      - .env.testing
-    networks:
-      - testing-network
-    depends_on:
-      - testing_database
-      - testing_vector_database
-    restart: always
-
   testing_database:
     image: postgres:17.3
     container_name: testing_database_container
@@ -35,7 +13,7 @@ services:
     restart: always
 
   testing_vector_database:
-    image: qdrant/qdrant:v1.13.3
+    image: qdrant/qdrant:latest
     container_name: testing_vector_database_container
     ports:
       - 10003:6333
@@ -50,6 +28,30 @@ services:
     command: qstash dev --port 6666
     ports:
       - 6666:6666
+    networks:
+      - testing-network
+    restart: always
+
+  testing_redis:
+    image: redis:7.4-alpine
+    container_name: testing_redis_container
+    ports:
+      - 10004:6379
+    networks:
+      - testing-network
+    restart: always
+
+  testing_redis_rest:
+    image: hiett/serverless-redis-http:latest
+    container_name: testing_redis_rest_container
+    ports:
+      - 8078:80
+    environment:
+      - SRH_MODE=env
+      - SRH_TOKEN=testing-redis-token
+      - SRH_CONNECTION_STRING=redis://testing_redis:6379
+    depends_on:
+      - testing_redis
     networks:
       - testing-network
     restart: always

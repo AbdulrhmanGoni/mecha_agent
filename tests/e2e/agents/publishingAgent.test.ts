@@ -1,14 +1,14 @@
-import { afterAll, beforeAll, describe, it } from "@std/testing/bdd";
-import { expect } from "@std/expect";
+import { afterAll, beforeAll, describe, it } from "vitest";
+import { expect } from "vitest";
 import { MechaTester } from "../../helpers/mechaTester.ts";
-import { Client as PostgresClient } from "deno.land/x/postgres";
+import type { TestDatabase } from "../../helpers/testDatabase.ts";
 import { testingUserCredentials } from "../../mock/data/mockUsers.ts";
 import insertUserIntoDB from "../../helpers/insertUserIntoDB.ts";
 import insertAgentsIntoDB from "../../helpers/insertAgentsIntoDB.ts";
 import { getRandomMockNewAgentInput } from "../../mock/data/mockAgents.ts";
 import AgentsResponseMessages from "../../../src/constant/response-messages/agentsResponsesMessages.ts";
 
-export default function publishingAgent({ db }: { db: PostgresClient }) {
+export default function publishingAgent({ db }: { db: TestDatabase }) {
     const publishEndpoint = "/api/agents/:agentId/publish";
     const unpublishEndpoint = "/api/agents/:agentId/unpublish";
 

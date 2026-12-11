@@ -1,12 +1,12 @@
-import { afterAll, describe, it } from "@std/testing/bdd";
-import { expect } from "@std/expect";
+import { afterAll, describe, it } from "vitest";
+import { expect } from "vitest";
 import { MechaTester } from "../../helpers/mechaTester.ts";
 import type { JwtService } from "../../../src/services/JwtService.ts";
-import { Client as PostgresClient } from "deno.land/x/postgres";
+import type { TestDatabase } from "../../helpers/testDatabase.ts";
 import { testingUserCredentials } from "../../mock/data/mockUsers.ts";
 import authResponsesMessages from "../../../src/constant/response-messages/authResponsesMessages.ts";
 
-export default function signUpTests({ db }: { db: PostgresClient }) {
+export default function signUpTests({ db }: { db: TestDatabase }) {
     const endpoint = "/api/auth/sign-up";
 
     describe(`Testing 'POST ${endpoint}' route`, () => {
@@ -63,7 +63,7 @@ export default function signUpTests({ db }: { db: PostgresClient }) {
             const res = await response.json<{ error: string }>()
 
             expect(res.error).toMatch(/signingMethod/g);
-            expect(res.error).toMatch(/Required/g);
+            expect(res.error).toMatch(/invalid option/i);
         });
 
         it("Should succeed to sign up because of the correct credentials", async () => {

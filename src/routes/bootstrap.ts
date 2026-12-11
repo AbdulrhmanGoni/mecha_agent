@@ -15,9 +15,6 @@ import { GuardService } from "../services/GuardService.ts";
 import { UsersController } from "../controllers/UsersController.ts";
 import usersRoutesBuilder from "./usersRoutes.ts";
 import globalErrorsHandler from "../helpers/globalErrorsHandler.ts";
-import metricsRoutesBuilder from "./metricsRoutes.ts";
-import { MetricsMiddleware } from "../middlewares/MetricsMiddleware.ts";
-import { MetricsController } from "../controllers/MetricsController.ts";
 import { InferencesMiddleware } from "../middlewares/InferencesMiddleware.ts";
 import subscriptionsRoutesBuilder from "./subscriptionsRoutes.ts";
 import { SubscriptionsController } from "../controllers/SubscriptionsController.ts";
@@ -33,12 +30,10 @@ type RoutesDependencies = {
         apiKeysController: ApiKeysController;
         chatsController: ChatsController;
         authController: AuthController;
-        metricsController: MetricsController;
         subscriptionsController: SubscriptionsController;
         backgroundTasksController: BackgroundTasksController;
     },
     middlewares: {
-        metricsMiddleware: MetricsMiddleware;
         inferencesMiddleware: InferencesMiddleware;
     },
     services: {
@@ -83,11 +78,6 @@ export default function bootstrapRoutes(dependencies: RoutesDependencies) {
         dependencies.services.guardService
     );
 
-    const metricsRoutes = metricsRoutesBuilder(
-        dependencies.controllers.metricsController,
-        dependencies.services.guardService,
-    );
-
     const subscriptionsRoutes = subscriptionsRoutesBuilder(
         dependencies.controllers.subscriptionsController,
         dependencies.services.guardService,
@@ -99,12 +89,6 @@ export default function bootstrapRoutes(dependencies: RoutesDependencies) {
 
     const api = new Hono();
 
-    api.use(
-        dependencies.middlewares.metricsMiddleware.collectTrafficMetrics.bind(
-            dependencies.middlewares.metricsMiddleware
-        ),
-    );
-
     api.route('/auth', authRoutes);
     api.route('/users', usersRoutes);
     api.route('/agents', agentsRoutes);
@@ -113,9 +97,7 @@ export default function bootstrapRoutes(dependencies: RoutesDependencies) {
     api.route('/chats', chatsRoutes);
     api.route('/datasets', datasetsRoutes);
     api.route('/subscriptions', subscriptionsRoutes);
-    api.route('/metrics', metricsRoutes);
     api.route('/background-tasks', backgroundTasksRoutes);
-    api.get('/health-check', (c) => c.body("The server is up and running", 200));
 
     const app = new Hono().route("/api", api);
 

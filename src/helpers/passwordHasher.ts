@@ -4,7 +4,7 @@ export class PasswordHasher {
     private static algorithmName = "PBKDF2"
     private static hashType = "SHA-256"
     private static keyFormat = "raw" as const
-    private static keyUsages: KeyUsage[] = ["deriveBits"]
+    private static keyUsages: ("deriveBits")[] = ["deriveBits"]
 
     static async hash(password: string): Promise<string> {
         const encoder = new TextEncoder();

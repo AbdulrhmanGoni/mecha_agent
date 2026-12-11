@@ -1,7 +1,7 @@
-import { afterAll, describe, it } from "@std/testing/bdd";
-import { expect } from "@std/expect";
+import { afterAll, describe, it } from "vitest";
+import { expect } from "vitest";
 import { MechaTester } from "../../helpers/mechaTester.ts";
-import { Client as PostgresClient } from "deno.land/x/postgres";
+import type { TestDatabase } from "../../helpers/testDatabase.ts";
 import { fakeUserEmail, testingUserCredentials } from "../../mock/data/mockUsers.ts";
 import insertUserIntoDB from "../../helpers/insertUserIntoDB.ts";
 import { mockApiKeys } from "../../mock/data/mockApiKeys.ts";
@@ -9,7 +9,7 @@ import insertApiKeysIntoDB from "../../helpers/insertApiKeysIntoDB.ts";
 import apiKeysResponseMessages from "../../../src/constant/response-messages/apiKeysResponsesMessages.ts";
 import { randomUUID } from "node:crypto";
 
-export default function deactivateApiKeyTests({ db }: { db: PostgresClient }) {
+export default function deactivateApiKeyTests({ db }: { db: TestDatabase }) {
     const endpoint = "/api/api-keys/deactivate";
 
     describe(`Testing 'PATCH ${endpoint}' route`, () => {

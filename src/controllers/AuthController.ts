@@ -28,7 +28,7 @@ export class AuthController {
             return c.json({ error: authResponsesMessages.userAlreadyExisting }, 400)
         }
 
-        if (authResponsesMessages.notVerifiedEmail) {
+        if (result.notVerifiedEmail) {
             return c.json({ error: authResponsesMessages.notVerifiedEmail }, 400)
         }
 
