@@ -32,7 +32,7 @@
     "@sentry/cloudflare": "^11.23.0",
     "@upstash/qstash": "2.10.1",
     "@upstash/redis": "^1.41.1",
-    "hono": "4.11.9",
+    "hono": "5.0.1",
     "jose": "^6.2.19",
     "ollama": "0.6.4",
     "pg": "^8.23.1",

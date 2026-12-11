@@ -58,11 +58,11 @@ export class GuardService {
     }
 
     jwtGuard(c: Context, next: Next) {
-        return bearerAuth({
+        return bearerAuth<{ Variables: { userEmail: string; "auth-error-message"?: string } }>({
             verifyToken: async (token, c) => {
                 const { payload, errorMessage } = await this.jwtService.verifyJwt(token);
                 if (payload) {
-                    c.set("userEmail", payload.email)
+                    c.set("userEmail", payload.email as string)
                     return true
                 }
 
@@ -72,8 +72,8 @@ export class GuardService {
 
                 return false;
             },
-            noAuthenticationHeaderMessage: { error: "Authentication header is missing" },
-            invalidAuthenticationHeaderMessage: { error: "Invalid authentication header" },
+            noAuthenticationHeader: { message: { error: "Authentication header is missing" } },
+            invalidAuthenticationHeader: { message: { error: "Invalid authentication header" } },
             invalidToken: {
                 message: (c) => (
                     { error: `Invalid Token: ${c.get("auth-error-message") || "You are not authenticated"}` }

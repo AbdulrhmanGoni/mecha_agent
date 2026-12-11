@@ -11,7 +11,7 @@ const startChatInputSchema = z.object({
 
 export default async function startChatInputValidator(c: Context, next: Next) {
     const agentId = c.req.query("agentId");
-    const { prompt } = await c.req.json();
+    const { prompt } = await c.req.json<{ prompt: string }>();
 
     const result = schemaParser<typeof startChatInputSchema.shape, string | undefined>(
         c,

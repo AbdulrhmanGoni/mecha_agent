@@ -6,7 +6,7 @@ export class ChatsController {
     constructor(private chatsService: ChatsService) { }
 
     private async startChat(c: Context, params: Pick<ChatRelatedTypes, "agentId" | "userEmail" | "isAnonymous">) {
-        const body = await c.req.json();
+        const body = await c.req.json<{ prompt: string }>();
         const { response, chatId, noDataset, noInstructions } = await this.chatsService.startChat({
             ...params,
             prompt: body.prompt,
@@ -41,7 +41,7 @@ export class ChatsController {
     }
 
     async continueChat(c: Context, params: Pick<ChatRelatedTypes, "chatId" | "agentId" | "userEmail" | "isAnonymous">) {
-        const body = await c.req.json();
+        const body = await c.req.json<{ prompt: string }>();
         const { response, noDataset, noInstructions } = await this.chatsService.continueChat({
             ...params,
             prompt: body.prompt,
@@ -63,7 +63,7 @@ export class ChatsController {
     }
 
     continuePrivateChat(c: Context<{ Variables: { userEmail: string } }>) {
-        const chatId = c.req.param("chatId");
+        const chatId = c.req.param("chatId") as string;
         const agentId = c.req.query("agentId") as string;
         const isAnonymous = c.req.query("anonymous") == "yes";
         const userEmail = c.get("userEmail");
@@ -73,7 +73,7 @@ export class ChatsController {
     continuePublicChat(c: Context<{ Variables: { userEmail: string, agentId: string } }>) {
         const agentId = c.req.query("agentId") as string;
         const userEmail = c.get("userEmail");
-        const chatId = c.req.param("chatId");
+        const chatId = c.req.param("chatId") as string;
         return this.continueChat(c, { chatId, agentId, userEmail, isAnonymous: true })
     }
 
@@ -99,7 +99,7 @@ export class ChatsController {
 
     async getPrivateChatMessages(c: Context) {
         const agentId = c.req.query("agentId") as string;
-        const chatId = c.req.param("chatId");
+        const chatId = c.req.param("chatId") as string;
         const userEmail = c.get("userEmail");
         const isAnonymous = c.req.query("anonymous") == "yes"
 
@@ -113,7 +113,7 @@ export class ChatsController {
 
     async getPublicChatMessages(c: Context<{ Variables: { userEmail: string } }>) {
         const agentId = c.req.query("agentId") as string;
-        const chatId = c.req.param("chatId");
+        const chatId = c.req.param("chatId") as string;
         const userEmail = c.get("userEmail");
 
         return await this.getChatMessages(c, {
@@ -126,7 +126,7 @@ export class ChatsController {
 
     async deleteChat(c: Context<{ Variables: { userEmail: string } }>) {
         const agentId = c.req.query("agentId") as string;
-        const chatId = c.req.param("chatId");
+        const chatId = c.req.param("chatId") as string;
         const userEmail = c.get("userEmail");
         const isAnonymous = c.req.query("anonymous") == "yes"
 

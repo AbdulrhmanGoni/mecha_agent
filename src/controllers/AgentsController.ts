@@ -18,7 +18,7 @@ export class AgentsController {
     }
 
     async getOne(c: Context<{ Variables: { userEmail: string } }>) {
-        const agentId = c.req.param("agentId");
+        const agentId = c.req.param("agentId") as string;
         const userEmail = c.get("userEmail");
         const isPublishedAgent = c.req.query("published") == "yes";
 
@@ -35,7 +35,7 @@ export class AgentsController {
     }
 
     async getPublishedAgent(c: Context<{ Variables: { userEmail: string } }>) {
-        const agentId = c.req.param("agentId");
+        const agentId = c.req.param("agentId") as string;
         const result = await this.agentsService.getPublishedAgent(agentId)
 
         if (result) {
@@ -52,7 +52,7 @@ export class AgentsController {
     }
 
     async publishAgent(c: Context<{ Variables: { userEmail: string } }>) {
-        const agentId = c.req.param("agentId");
+        const agentId = c.req.param("agentId") as string;
         const userEmail = c.get("userEmail");
 
         const { success, limitReached } = await this.agentsService.publishAgent(agentId, userEmail);
@@ -67,7 +67,7 @@ export class AgentsController {
     }
 
     async unpublishAgent(c: Context<{ Variables: { userEmail: string } }>) {
-        const agentId = c.req.param("agentId");
+        const agentId = c.req.param("agentId") as string;
         const userEmail = c.get("userEmail");
 
         const result = await this.agentsService.updateAgentPublishingState(agentId, userEmail, true);
@@ -80,7 +80,7 @@ export class AgentsController {
     }
 
     async setDataset(c: Context<{ Variables: { userEmail: string } }>) {
-        const agentId = c.req.param("agentId");
+        const agentId = c.req.param("agentId") as string;
         const datasetId = c.req.query("datasetId");
         const action = c.req.query("action");
         const userEmail = c.get("userEmail");
@@ -114,7 +114,7 @@ export class AgentsController {
     }
 
     async delete(c: Context<{ Variables: { userEmail: string } }>) {
-        const agentId = c.req.param("agentId");
+        const agentId = c.req.param("agentId") as string;
         const userEmail = c.get("userEmail");
         const result = await this.agentsService.delete(agentId, userEmail);
 

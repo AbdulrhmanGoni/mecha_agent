@@ -19,7 +19,7 @@ export class DatasetsController {
 
     async getOne(c: Context<{ Variables: { userEmail: string } }>) {
         const userEmail = c.get("userEmail");
-        const datasetId = c.req.param("datasetId");
+        const datasetId = c.req.param("datasetId") as string;
         const result = await this.datasetsService.getOne(datasetId, userEmail);
 
         if (result) {
@@ -41,7 +41,7 @@ export class DatasetsController {
     }
 
     async delete(c: Context<{ Variables: { userEmail: string } }>) {
-        const datasetId = c.req.param("datasetId");
+        const datasetId = c.req.param("datasetId") as string;
         const userEmail = c.get("userEmail");
         const result = await this.datasetsService.delete({ datasetId, userEmail });
 
