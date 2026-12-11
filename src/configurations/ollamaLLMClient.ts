@@ -17,7 +17,7 @@ export class OllamaLLMClient implements LLMClientInterface {
         })
 
         return chatResponseHandler<ChatResponse>({
-            llmResponse: llmResponse as unknown as ReadableStream,
+            llmResponse,
             onResponseComplete: options?.onResponseComplete,
             onStreamCompletion: this.onStreamCompletion,
             extractChunkData: (chunk) => chunk.message.content

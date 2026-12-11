@@ -18,7 +18,7 @@ export class GoogleLLMClient implements LLMClientInterface {
         });
 
         return chatResponseHandler<GenerateContentResponse>({
-            llmResponse: response as unknown as ReadableStream,
+            llmResponse: response,
             extractChunkData: (chunk) => chunk.text || "",
             onResponseComplete: options?.onResponseComplete,
             onStreamCompletion: this.onStreamCompletion,

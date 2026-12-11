@@ -1,7 +1,7 @@
 const encoder = new TextEncoder();
 
 type ChatResponseStreamHandlerParams<T> = {
-    llmResponse: ReadableStream<T>;
+    llmResponse: AsyncIterable<T>;
     extractChunkData: (chunk: T) => string;
     onResponseComplete?: ChatRequestOptions["onResponseComplete"];
     onStreamCompletion?: (completion: Promise<void>) => void;
