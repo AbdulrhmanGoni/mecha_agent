@@ -1,8 +1,7 @@
 import { Redis } from "@upstash/redis";
 import { QdrantClient } from "qdrant";
 import { UTApi } from "uploadthing/server";
-import { bootstrapEmbeddingClient } from "../../configurations/bootstrapEmbeddingClient.ts";
-import { bootstrapLLMClient } from "../../configurations/bootstrapLLMClient.ts";
+import { bootstrapModelClients } from "../../configurations/bootstrapModelClients.ts";
 import { bootstrapPaymentGatewayClient } from "../../configurations/bootstrapPaymentGatewayClient.ts";
 import { createQStashClient } from "../../configurations/qStashClient.ts";
 import parsedEnvVariables from "../../configurations/parseEnvironmentVariables.ts";
@@ -65,10 +64,9 @@ export async function bootstrapWorkerConfigurations(
         );
     }
 
-    const llmClient = await bootstrapLLMClient((completion) =>
+    const { llmClient, embeddingClient } = bootstrapModelClients((completion) =>
         lifecycle.defer(completion)
     );
-    const embeddingClient = await bootstrapEmbeddingClient();
 
     const utApi = new UTApi({
         token: parsedEnvVariables.OBJECT_STORAGE_ACCESS_TOKEN,

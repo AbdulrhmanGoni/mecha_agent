@@ -1,6 +1,5 @@
 import { QdrantClient } from "qdrant";
 import { Schemas } from "qdrant";
-import { EmbeddingService } from "./EmbeddingService.ts";
 import embedInstructionFormat from "../helpers/embedInstructionFormat.ts";
 import { datasetsCollection } from "../constant/vectorDB.ts";
 import {
@@ -13,7 +12,7 @@ export class VectorDatabaseService {
 
     constructor(
         private readonly dbClient: QdrantClient,
-        private readonly embeddingService: EmbeddingService,
+        private readonly embeddingClient: EmbeddingClientInterface,
     ) { }
 
     async insert(
@@ -29,7 +28,7 @@ export class VectorDatabaseService {
         const points = new Array<Schemas["PointStruct"]>(instructions.length)
 
         for (let i = 0; i < instructions.length; i++) {
-            const instructionEmbedding = await this.embeddingService.embedText(
+            const instructionEmbedding = await this.embeddingClient.embedText(
                 embedInstructionFormat(instructions[i])
             )
 
@@ -134,7 +133,7 @@ export class VectorDatabaseService {
                 updatedAt: new Date().getTime(),
             }
 
-            const updatedInstructionEmbedding = await this.embeddingService.embedText(
+            const updatedInstructionEmbedding = await this.embeddingClient.embedText(
                 embedInstructionFormat(updatedPayload as Instruction)
             )
 
@@ -152,7 +151,7 @@ export class VectorDatabaseService {
     }
 
     async search(datasetId: string, userEmail: string, params: SearchInstructionParams & { forLLM?: boolean }): Promise<Instruction[]> {
-        const textEmbedding = await this.embeddingService.embedText(params.searchText);
+        const textEmbedding = await this.embeddingClient.embedText(params.searchText);
 
         const searchResult = await this.dbClient.search(
             this.datasetsCollection,

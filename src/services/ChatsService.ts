@@ -1,5 +1,4 @@
 import type { DatabaseClient } from "../runtime/contracts.ts";
-import { LLMService } from "./LLMService.ts";
 import { VectorDatabaseService } from "./VectorDatabaseService.ts";
 import contextTemplate from "../helpers/contextTemplate.ts";
 import systemMessageTemplate from "../helpers/systemMessageTemplate.ts";
@@ -8,7 +7,7 @@ export class ChatsService {
     constructor(
         private readonly dbClient: DatabaseClient,
         private readonly vectorDatabaseService: VectorDatabaseService,
-        private readonly llmService: LLMService,
+        private readonly llmClient: LLMClientInterface,
     ) { }
 
     async fetchInstructions(
@@ -60,7 +59,7 @@ export class ChatsService {
         const systemMessage = systemMessageTemplate(agent);
         const context = contextTemplate(instructions);
 
-        const llmResponse = await this.llmService.chat(
+        const llmResponse = await this.llmClient.chat(
             [
                 {
                     role: "system",

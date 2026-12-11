@@ -1,8 +1,6 @@
 import { QdrantClient } from "qdrant";
-import { EmbeddingService } from "./EmbeddingService.ts";
 import { VectorDatabaseService } from "./VectorDatabaseService.ts";
 import { InstructionsService } from "./InstructionsService.ts";
-import { LLMService } from "./LLMService.ts";
 import type { Redis } from "@upstash/redis";
 import type {
     DatabaseClient,
@@ -36,15 +34,11 @@ type ServicesDependencies = {
 }
 
 export async function bootstrapServices(dependencies: ServicesDependencies) {
-    const embeddingService = new EmbeddingService(dependencies.embeddingClient);
-
-    const vectorDatabaseService = new VectorDatabaseService(dependencies.vectorDatabaseClient, embeddingService);
+    const vectorDatabaseService = new VectorDatabaseService(dependencies.vectorDatabaseClient, dependencies.embeddingClient);
 
     const objectStorageService = new ObjectStorageService(dependencies.utApi);
 
     const instructionsService = new InstructionsService(vectorDatabaseService);
-
-    const llmService = new LLMService(dependencies.llmClient);
 
     const subscriptionsService = new SubscriptionsService(
         dependencies.stripePaymentGatewayClient,
@@ -62,7 +56,7 @@ export async function bootstrapServices(dependencies: ServicesDependencies) {
         dependencies.qStashClient,
     );
 
-    const chatsService = new ChatsService(dependencies.databaseClient, vectorDatabaseService, llmService);
+    const chatsService = new ChatsService(dependencies.databaseClient, vectorDatabaseService, dependencies.llmClient);
 
     const apiKeysService = new ApiKeysService(dependencies.databaseClient);
 

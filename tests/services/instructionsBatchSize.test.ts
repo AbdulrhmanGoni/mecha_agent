@@ -155,7 +155,8 @@ describe("instruction update batch limit", () => {
 
 describe("VectorDatabaseService instruction batch guard", () => {
     function buildService() {
-        const embeddingService = {
+        const embeddingClient: EmbeddingClientInterface = {
+            embeddingDimensions: 384,
             embedText: vi.fn(async () => [0.1, 0.2, 0.3]),
         };
         const dbClient = {
@@ -174,14 +175,14 @@ describe("VectorDatabaseService instruction batch guard", () => {
         };
         const service = new VectorDatabaseService(
             dbClient as never,
-            embeddingService as never,
+            embeddingClient,
         );
 
-        return { service, embeddingService, dbClient };
+        return { service, embeddingClient, dbClient };
     }
 
     it("refuses to embed an oversized insert batch", async () => {
-        const { service, embeddingService, dbClient } = buildService();
+        const { service, embeddingClient, dbClient } = buildService();
 
         await expect(
             service.insert({
@@ -190,12 +191,12 @@ describe("VectorDatabaseService instruction batch guard", () => {
                 instructions: buildInstructions(maxInstructionsPerBatch + 1),
             }),
         ).rejects.toThrow(RangeError);
-        expect(embeddingService.embedText).not.toHaveBeenCalled();
+        expect(embeddingClient.embedText).not.toHaveBeenCalled();
         expect(dbClient.upsert).not.toHaveBeenCalled();
     });
 
     it("embeds and upserts an insert batch sized exactly at the limit", async () => {
-        const { service, embeddingService, dbClient } = buildService();
+        const { service, embeddingClient, dbClient } = buildService();
 
         await expect(
             service.insert({
@@ -204,31 +205,31 @@ describe("VectorDatabaseService instruction batch guard", () => {
                 instructions: buildInstructions(maxInstructionsPerBatch),
             }),
         ).resolves.toEqual({ status: "completed" });
-        expect(embeddingService.embedText).toHaveBeenCalledTimes(
+        expect(embeddingClient.embedText).toHaveBeenCalledTimes(
             maxInstructionsPerBatch,
         );
         expect(dbClient.upsert).toHaveBeenCalledOnce();
     });
 
     it("refuses to re-embed an oversized update batch", async () => {
-        const { service, embeddingService, dbClient } = buildService();
+        const { service, embeddingClient, dbClient } = buildService();
 
         await expect(
             service.update(buildUpdateInstructions(maxInstructionsPerBatch + 1)),
         ).rejects.toThrow(RangeError);
         expect(dbClient.retrieve).not.toHaveBeenCalled();
-        expect(embeddingService.embedText).not.toHaveBeenCalled();
+        expect(embeddingClient.embedText).not.toHaveBeenCalled();
         expect(dbClient.upsert).not.toHaveBeenCalled();
     });
 
     it("re-embeds and upserts an update batch sized exactly at the limit", async () => {
-        const { service, embeddingService, dbClient } = buildService();
+        const { service, embeddingClient, dbClient } = buildService();
 
         await expect(
             service.update(buildUpdateInstructions(maxInstructionsPerBatch)),
         ).resolves.toEqual({ status: "completed" });
         expect(dbClient.retrieve).toHaveBeenCalledOnce();
-        expect(embeddingService.embedText).toHaveBeenCalledTimes(
+        expect(embeddingClient.embedText).toHaveBeenCalledTimes(
             maxInstructionsPerBatch,
         );
         expect(dbClient.upsert).toHaveBeenCalledOnce();
