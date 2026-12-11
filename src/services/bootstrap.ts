@@ -33,7 +33,7 @@ type ServicesDependencies = {
     mailsSender: MailsSender;
 }
 
-export async function bootstrapServices(dependencies: ServicesDependencies) {
+export function bootstrapServices(dependencies: ServicesDependencies) {
     const vectorDatabaseService = new VectorDatabaseService(dependencies.vectorDatabaseClient, dependencies.embeddingClient);
 
     const objectStorageService = new ObjectStorageService(dependencies.utApi);
@@ -46,7 +46,6 @@ export async function bootstrapServices(dependencies: ServicesDependencies) {
     );
 
     const jwtService = new JwtService();
-    await jwtService.init();
 
     const usersService = new UsersService(
         dependencies.databaseClient,

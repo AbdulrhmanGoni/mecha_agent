@@ -3,21 +3,7 @@ import parsedEnvVariables from "../configurations/parseEnvironmentVariables.ts";
 import genDateAfterNDays from "../helpers/genDateAfterNDays.ts";
 
 export class JwtService {
-    private JWT_SECRET_CRYPTO_KEY: CryptoKey | null = null;
-
-    constructor() { }
-
-    async init() {
-        const encoder = new TextEncoder();
-        const keyBuf = encoder.encode(parsedEnvVariables.JWT_SECRET_KEY);
-        this.JWT_SECRET_CRYPTO_KEY = await crypto.subtle.importKey(
-            "raw",
-            keyBuf,
-            { name: "HMAC", hash: "SHA-512" },
-            true,
-            ["sign", "verify"],
-        )
-    }
+    private keyPromise?: Promise<CryptoKey>;
 
     async generateJwt(options: CreateJWTParams, additionalPayload?: Record<string, string>) {
         const expirationDate = options.maxAgeInDays ? genDateAfterNDays(options.maxAgeInDays) : undefined;
@@ -36,7 +22,7 @@ export class JwtService {
             );
         }
 
-        const jwt = await jwtBuilder.sign(this.getKey());
+        const jwt = await jwtBuilder.sign(await this.getKey());
 
         return {
             jwt,
@@ -46,7 +32,7 @@ export class JwtService {
 
     async verifyJwt(token: string): Promise<VerifyJwtResponse> {
         try {
-            const { payload } = await jwtVerify(token, this.getKey(), {
+            const { payload } = await jwtVerify(token, await this.getKey(), {
                 algorithms: ["HS512"],
             });
 
@@ -59,11 +45,14 @@ export class JwtService {
         }
     }
 
-    private getKey(): CryptoKey {
-        if (!this.JWT_SECRET_CRYPTO_KEY) {
-            throw new Error("JwtService has not been initialized");
-        }
-
-        return this.JWT_SECRET_CRYPTO_KEY;
+    private getKey(): Promise<CryptoKey> {
+        this.keyPromise ??= crypto.subtle.importKey(
+            "raw",
+            new TextEncoder().encode(parsedEnvVariables.JWT_SECRET_KEY),
+            { name: "HMAC", hash: "SHA-512" },
+            true,
+            ["sign", "verify"],
+        );
+        return this.keyPromise;
     }
 }

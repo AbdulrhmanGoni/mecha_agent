@@ -12,7 +12,7 @@ export async function buildWorkerApp(
 ) {
     try {
         const configurations = await bootstrapWorkerConfigurations(env, lifecycle);
-        const services = await bootstrapServices(configurations);
+        const services = bootstrapServices(configurations);
 
         const middlewares = bootstrapMiddlewares({
             configs: {

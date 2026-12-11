@@ -19,7 +19,6 @@ initializeEnvVariables({
 const baseUrl = process.env.E2E_BASE_URL ?? "http://127.0.0.1:8787";
 
 const jwtService = new JwtService();
-await jwtService.init();
 
 export class MechaTester {
     constructor(private userEmail: string) { }
