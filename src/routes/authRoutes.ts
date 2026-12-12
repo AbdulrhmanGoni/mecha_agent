@@ -1,53 +1,57 @@
 import { Hono } from "hono";
-import { AuthController } from "../controllers/AuthController.ts";
+import type { Context } from "hono";
 import signInValidator from "../validation/auth/signInValidator.ts";
 import signUpValidator from "../validation/auth/signUpValidator.ts";
 import verifyEmailResponseInputValidator from "../validation/auth/verifyEmailResponseInputValidator.ts";
 import verifyEmailRequestInputValidator from "../validation/auth/verifyEmailRequestInputValidator.ts";
-import { GuardService } from "../services/GuardService.ts";
 import changePasswordInputValidator from "../validation/auth/changePasswordInputValidator.ts";
 import resetPasswordInputValidator from "../validation/auth/resetPasswordInputValidator.ts";
+import { guardRoute } from "../middlewares/guardMiddleware.ts";
+import type { WorkerContextEnv } from "../worker/runtime/dependencies.ts";
 
-export default function authRoutesBuilder(
-    authController: AuthController,
-    guardService: GuardService,
-) {
-    const authRoutes = new Hono();
+export default function authRoutesBuilder() {
+    const authRoutes = new Hono<WorkerContextEnv>();
 
     authRoutes.post('/sign-in',
         signInValidator,
-        authController.signInUser.bind(authController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.authController.signInUser(c)
     );
 
     authRoutes.post(
         '/sign-up',
         signUpValidator,
-        authController.signUpUser.bind(authController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.authController.signUpUser(c)
     );
 
     authRoutes.get(
         '/verify-email',
         verifyEmailRequestInputValidator,
-        authController.verifyEmailRequest.bind(authController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.authController.verifyEmailRequest(c)
     );
 
     authRoutes.post(
         '/verify-email',
         verifyEmailResponseInputValidator,
-        authController.verifyEmailResponse.bind(authController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.authController.verifyEmailResponse(c)
     );
 
     authRoutes.post(
         '/change-password',
-        guardService.guardRoute({ sudoOnly: true }),
+        guardRoute({ sudoOnly: true }),
         changePasswordInputValidator,
-        authController.changePassword.bind(authController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.authController.changePassword(c)
     );
 
     authRoutes.post(
         '/reset-password',
         resetPasswordInputValidator,
-        authController.resetPassword.bind(authController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.authController.resetPassword(c)
     );
 
     return authRoutes;

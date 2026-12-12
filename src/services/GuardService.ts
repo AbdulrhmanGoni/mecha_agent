@@ -7,7 +7,7 @@ import { Context } from "hono";
 import { MiddlewareHandler, Next } from "hono/types";
 import { ApiKeysService } from "./ApiKeysService.ts";
 
-type GuardRouteOptions = {
+export type GuardRouteOptions = {
     permissions?: Permission[];
     sudoOnly?: boolean;
 }

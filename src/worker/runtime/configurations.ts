@@ -58,8 +58,6 @@ export async function bootstrapWorkerConfigurations(
     lifecycle.setDatabaseClient(databaseClient);
     const redis = new Redis({ url: redisUrl, token: redisToken });
 
-    await databaseClient.connect();
-
     return {
         vectorDatabaseClient,
         databaseClient,

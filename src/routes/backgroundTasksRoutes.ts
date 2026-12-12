@@ -1,12 +1,15 @@
 import { Hono } from "hono";
-import { BackgroundTasksController } from "../controllers/BackgroundTasksController.ts";
+import type { Context } from "hono";
+import type { WorkerContextEnv } from "../worker/runtime/dependencies.ts";
 
-export default function backgroundTasksRoutesBuilder(
-    backgroundTasksController: BackgroundTasksController
-) {
-    const backgroundTasksRoutes = new Hono()
+export default function backgroundTasksRoutesBuilder() {
+    const backgroundTasksRoutes = new Hono<WorkerContextEnv>();
 
-    backgroundTasksRoutes.post("/", backgroundTasksController.handleBackgroundTask.bind(backgroundTasksController))
+    backgroundTasksRoutes.post(
+        "/",
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.backgroundTasksController.handleBackgroundTask(c)
+    );
 
-    return backgroundTasksRoutes
+    return backgroundTasksRoutes;
 };

@@ -1,68 +1,75 @@
 import { Hono } from "hono";
+import type { Context } from "hono";
 import createAgentInputValidator from "../validation/agents/createAgentInputValidator.ts";
-import { AgentsController } from "../controllers/AgentsController.ts";
 import updateAgentInputValidator from "../validation/agents/updateAgentInputValidator.ts";
-import { GuardService } from "../services/GuardService.ts";
 import { writePermission, readPermission, inferencePermission } from "../constant/permissions.ts";
+import { guardRoute } from "../middlewares/guardMiddleware.ts";
+import type { WorkerContextEnv } from "../worker/runtime/dependencies.ts";
 
-export default function agentsRoutesBuilder(
-    agentsController: AgentsController,
-    guardService: GuardService
-) {
-    const agentsRoutes = new Hono();
+export default function agentsRoutesBuilder() {
+    const agentsRoutes = new Hono<WorkerContextEnv>();
 
     agentsRoutes.get(
         '/',
-        guardService.guardRoute({ permissions: [readPermission] }),
-        agentsController.getAll.bind(agentsController)
+        guardRoute({ permissions: [readPermission] }),
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.agentsController.getAll(c)
     );
 
     agentsRoutes.get(
         '/:agentId',
-        guardService.guardRoute({ permissions: [readPermission] }),
-        agentsController.getOne.bind(agentsController)
+        guardRoute({ permissions: [readPermission] }),
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.agentsController.getOne(c)
     );
 
     agentsRoutes.get(
         '/public/:agentId',
-        agentsController.getPublishedAgent.bind(agentsController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.agentsController.getPublishedAgent(c)
     );
 
     agentsRoutes.post(
         '/:agentId/publish',
-        guardService.guardRoute({ permissions: [readPermission, writePermission, inferencePermission] }),
-        agentsController.publishAgent.bind(agentsController)
+        guardRoute({ permissions: [readPermission, writePermission, inferencePermission] }),
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.agentsController.publishAgent(c)
     );
 
     agentsRoutes.post(
         '/:agentId/unpublish',
-        guardService.guardRoute({ permissions: [readPermission, writePermission, inferencePermission] }),
-        agentsController.unpublishAgent.bind(agentsController)
+        guardRoute({ permissions: [readPermission, writePermission, inferencePermission] }),
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.agentsController.unpublishAgent(c)
     );
 
     agentsRoutes.patch(
         '/:agentId/dataset',
-        guardService.guardRoute({ permissions: [readPermission, writePermission, inferencePermission] }),
-        agentsController.setDataset.bind(agentsController)
+        guardRoute({ permissions: [readPermission, writePermission, inferencePermission] }),
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.agentsController.setDataset(c)
     );
 
-    agentsRoutes.use(guardService.guardRoute({ permissions: [writePermission] }))
+    agentsRoutes.use(guardRoute({ permissions: [writePermission] }))
 
     agentsRoutes.post(
         '/',
         createAgentInputValidator,
-        agentsController.create.bind(agentsController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.agentsController.create(c)
     );
 
     agentsRoutes.delete(
         '/:agentId',
-        agentsController.delete.bind(agentsController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.agentsController.delete(c)
     );
 
     agentsRoutes.patch(
         '/:agentId',
         updateAgentInputValidator,
-        agentsController.update.bind(agentsController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.agentsController.update(c)
     );
 
     return agentsRoutes;

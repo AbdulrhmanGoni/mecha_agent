@@ -1,76 +1,82 @@
 import { Hono } from "hono";
-import { ChatsController } from "../controllers/ChatsController.ts";
+import type { Context } from "hono";
 import startChatInputValidator from "../validation/chats/startChatInputValidator.ts";
 import continueChatInputValidator from "../validation/chats/continueChatInputValidator.ts";
 import getChatMessagesInputValidator from "../validation/chats/getChatMessagesInputValidator.ts";
 import deleteChatInputValidator from "../validation/chats/deleteChatInputValidator.ts";
 import { inferencePermission, readPermission, writePermission } from "../constant/permissions.ts";
-import { GuardService } from "../services/GuardService.ts";
-import { InferencesMiddleware } from "../middlewares/InferencesMiddleware.ts";
+import { guardRoute, publicAgentCheck } from "../middlewares/guardMiddleware.ts";
+import { trackInferences } from "../middlewares/trackInferences.ts";
+import type { WorkerContextEnv } from "../worker/runtime/dependencies.ts";
 
-export default function chatsRoutesBuilder(
-    chatsController: ChatsController,
-    guardService: GuardService,
-    inferencesMiddleware: InferencesMiddleware,
-) {
-    const chatsRoutes = new Hono();
+export default function chatsRoutesBuilder() {
+    const chatsRoutes = new Hono<WorkerContextEnv>();
 
     chatsRoutes.get('/',
-        guardService.guardRoute({ permissions: [readPermission] }),
-        chatsController.getChats.bind(chatsController)
+        guardRoute({ permissions: [readPermission] }),
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.chatsController.getChats(c)
     );
 
     chatsRoutes.post(
         '/new',
-        guardService.guardRoute({ permissions: [inferencePermission] }),
+        guardRoute({ permissions: [inferencePermission] }),
         startChatInputValidator,
-        inferencesMiddleware.trackInferences.bind(inferencesMiddleware),
-        chatsController.startPrivateChat.bind(chatsController)
+        trackInferences,
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.chatsController.startPrivateChat(c)
     );
 
     chatsRoutes.post(
         '/:chatId',
-        guardService.guardRoute({ permissions: [inferencePermission] }),
+        guardRoute({ permissions: [inferencePermission] }),
         continueChatInputValidator,
-        inferencesMiddleware.trackInferences.bind(inferencesMiddleware),
-        chatsController.continuePrivateChat.bind(chatsController)
+        trackInferences,
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.chatsController.continuePrivateChat(c)
     );
 
     chatsRoutes.get(
         '/:chatId',
-        guardService.guardRoute({ permissions: [inferencePermission] }),
+        guardRoute({ permissions: [inferencePermission] }),
         getChatMessagesInputValidator,
-        chatsController.getPrivateChatMessages.bind(chatsController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.chatsController.getPrivateChatMessages(c)
     );
 
     chatsRoutes.delete(
         '/:chatId',
-        guardService.guardRoute({ permissions: [writePermission] }),
+        guardRoute({ permissions: [writePermission] }),
         deleteChatInputValidator,
-        chatsController.deleteChat.bind(chatsController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.chatsController.deleteChat(c)
     );
 
     chatsRoutes.post(
         '/public/new',
         startChatInputValidator,
-        guardService.publicAgentCheck.bind(guardService),
-        inferencesMiddleware.trackInferences.bind(inferencesMiddleware),
-        chatsController.startPublicChat.bind(chatsController)
+        publicAgentCheck,
+        trackInferences,
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.chatsController.startPublicChat(c)
     );
 
     chatsRoutes.post(
         '/public/:chatId',
         continueChatInputValidator,
-        guardService.publicAgentCheck.bind(guardService),
-        inferencesMiddleware.trackInferences.bind(inferencesMiddleware),
-        chatsController.continuePublicChat.bind(chatsController)
+        publicAgentCheck,
+        trackInferences,
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.chatsController.continuePublicChat(c)
     );
 
     chatsRoutes.get(
         '/public/:chatId',
         getChatMessagesInputValidator,
-        guardService.publicAgentCheck.bind(guardService),
-        chatsController.getPublicChatMessages.bind(chatsController)
+        publicAgentCheck,
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.chatsController.getPublicChatMessages(c)
     );
+
     return chatsRoutes;
 };

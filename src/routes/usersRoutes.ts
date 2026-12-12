@@ -1,30 +1,31 @@
 import { Hono } from "hono";
-import { UsersController } from "../controllers/UsersController.ts";
-import { GuardService } from "../services/GuardService.ts";
+import type { Context } from "hono";
 import { readPermission, writePermission } from "../constant/permissions.ts";
 import updateUserDataInputValidator from "../validation/users/updateUserDataInputValidator.ts";
+import { guardRoute } from "../middlewares/guardMiddleware.ts";
+import type { WorkerContextEnv } from "../worker/runtime/dependencies.ts";
 
-export default function usersRoutesBuilder(
-    usersController: UsersController,
-    guardService: GuardService
-) {
-    const authRoutes = new Hono();
+export default function usersRoutesBuilder() {
+    const usersRoutes = new Hono<WorkerContextEnv>();
 
-    authRoutes.get('/',
-        guardService.guardRoute({ permissions: [readPermission] }),
-        usersController.getUserData.bind(usersController)
+    usersRoutes.get('/',
+        guardRoute({ permissions: [readPermission] }),
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.usersController.getUserData(c)
     );
 
-    authRoutes.patch('/',
-        guardService.guardRoute({ permissions: [writePermission] }),
+    usersRoutes.patch('/',
+        guardRoute({ permissions: [writePermission] }),
         updateUserDataInputValidator,
-        usersController.updateUserData.bind(usersController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.usersController.updateUserData(c)
     );
 
-    authRoutes.delete('/',
-        guardService.guardRoute({ sudoOnly: true }),
-        usersController.deleteAccount.bind(usersController)
+    usersRoutes.delete('/',
+        guardRoute({ sudoOnly: true }),
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.usersController.deleteAccount(c)
     );
 
-    return authRoutes;
+    return usersRoutes;
 };

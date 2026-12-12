@@ -3,13 +3,14 @@ import { UsersService } from "../services/UsersService.ts";
 import authResponsesMessages from "../constant/response-messages/authResponsesMessages.ts";
 import usersResponsesMessages from "../constant/response-messages/usersResponsesMessages.ts";
 import { HTTPException } from "hono/http-exception";
+import type { WorkerContextEnv } from "../worker/runtime/dependencies.ts";
 
 export class UsersController {
     constructor(
         private readonly usersService: UsersService,
     ) { }
 
-    async getUserData(c: Context<{ Variables: { userEmail: string } }>) {
+    async getUserData(c: Context<WorkerContextEnv>) {
         const userEmail = c.get("userEmail");
         const user = await this.usersService.getUserData(userEmail)
 
@@ -20,7 +21,7 @@ export class UsersController {
         return c.json({ error: authResponsesMessages.noUser }, 404)
     }
 
-    async updateUserData(c: Context<{ Variables: { userEmail: string } }, never, { out: { json: UpdateUserData } }>) {
+    async updateUserData(c: Context<WorkerContextEnv, never, { out: { json: UpdateUserData } }>) {
         const updateData = c.req.valid("json");
         const userEmail = c.get("userEmail");
 
@@ -36,7 +37,7 @@ export class UsersController {
         return c.json({ error: usersResponsesMessages.failedUpdate }, 400)
     }
 
-    async deleteAccount(c: Context<{ Variables: { userEmail: string } }>) {
+    async deleteAccount(c: Context<WorkerContextEnv>) {
         const userEmail = c.get("userEmail");
         const result = await this.usersService.delete(userEmail);
 

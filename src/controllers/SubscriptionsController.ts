@@ -3,6 +3,7 @@ import { SubscriptionsService } from "../services/SubscriptionsService.ts";
 import { HTTPException } from "hono/http-exception";
 import { plans } from "../constant/plans.ts";
 import subscriptionsResponsesMessages from "../constant/response-messages/subscriptionsResponsesMessages.ts";
+import type { WorkerContextEnv } from "../worker/runtime/dependencies.ts";
 
 export class SubscriptionsController {
     constructor(
@@ -13,7 +14,7 @@ export class SubscriptionsController {
         return c.json({ result: plans });
     }
 
-    async createSubscriptionSession(c: Context<{ Variables: { userEmail: string } }>) {
+    async createSubscriptionSession(c: Context<WorkerContextEnv>) {
         const userEmail = c.get("userEmail");
         const planName = c.req.query("plan");
         if (!planName) {
@@ -46,14 +47,14 @@ export class SubscriptionsController {
         throw new HTTPException(400, { message: subscriptionsResponsesMessages.failedSessionCreation })
     }
 
-    async onCheckoutSuccess(c: Context<{ Variables: { userEmail: string } }>) {
+    async onCheckoutSuccess(c: Context<WorkerContextEnv>) {
         const userEmail = c.get("userEmail");
         const sessionId = c.req.query("id") as string;
         const result = await this.subscriptionsService.onCheckoutSuccess(userEmail, sessionId);
         return c.json({ result });
     }
 
-    async deactivateSubscription(c: Context<{ Variables: { userEmail: string } }>) {
+    async deactivateSubscription(c: Context<WorkerContextEnv>) {
         const userEmail = c.get("userEmail");
 
         const result = await this.subscriptionsService.deactivateSubscription(userEmail);
@@ -64,7 +65,7 @@ export class SubscriptionsController {
         }
     }
 
-    async activateSubscription(c: Context<{ Variables: { userEmail: string } }>) {
+    async activateSubscription(c: Context<WorkerContextEnv>) {
         const userEmail = c.get("userEmail");
 
         const result = await this.subscriptionsService.activateSubscription(userEmail);

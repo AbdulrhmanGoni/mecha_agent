@@ -1,11 +1,12 @@
 import { Context } from "hono";
 import { AuthService } from "../services/AuthService.ts";
 import authResponsesMessages from "../constant/response-messages/authResponsesMessages.ts";
+import type { WorkerContextEnv } from "../worker/runtime/dependencies.ts";
 
 export class AuthController {
     constructor(private authService: AuthService) { }
 
-    async signUpUser(c: Context<never, never, { out: { json: SignUpUserInput } }>) {
+    async signUpUser(c: Context<WorkerContextEnv, never, { out: { json: SignUpUserInput } }>) {
         const userInput = c.req.valid("json");
 
         const result = await this.authService.signUpUser(userInput);
@@ -35,7 +36,7 @@ export class AuthController {
         throw new Error("Failed to sign up a new user");
     }
 
-    async signInUser(c: Context<never, never, { out: { json: SignInUserInput } }>) {
+    async signInUser(c: Context<WorkerContextEnv, never, { out: { json: SignInUserInput } }>) {
         const userInput = c.req.valid("json");
         const result = await this.authService.signInUser(userInput);
 
@@ -58,7 +59,7 @@ export class AuthController {
         return c.json({ error: authResponsesMessages.wrongCredentials }, 401);
     }
 
-    async verifyEmailRequest(c: Context<never, never, { out: { query: verifyEmailRequestInput } }>) {
+    async verifyEmailRequest(c: Context<WorkerContextEnv, never, { out: { query: verifyEmailRequestInput } }>) {
         const { email, checkExistance } = c.req.valid("query");
 
         if (checkExistance) {
@@ -74,7 +75,7 @@ export class AuthController {
         return c.json({ error: authResponsesMessages.failedToSendOTP }, 400);
     }
 
-    async verifyEmailResponse(c: Context<never, never, { out: { query: VerifyEmailResponseInput } }>) {
+    async verifyEmailResponse(c: Context<WorkerContextEnv, never, { out: { query: VerifyEmailResponseInput } }>) {
         const input = c.req.valid("query");
 
         const verified = await this.authService.verifyOTP(input)
@@ -85,7 +86,7 @@ export class AuthController {
         return c.json({ error: authResponsesMessages.failedToVerifyOTP }, 400);
     }
 
-    async changePassword(c: Context<{ Variables: { userEmail: string } }, never, { out: { json: ChangePasswordInput } }>) {
+    async changePassword(c: Context<WorkerContextEnv, never, { out: { json: ChangePasswordInput } }>) {
         const input = c.req.valid("json");
         const userEmail = c.get("userEmail");
 
@@ -106,7 +107,7 @@ export class AuthController {
         throw new Error(authResponsesMessages.unexpectedChangePasswordError)
     }
 
-    async resetPassword(c: Context<never, never, { out: { json: ResetPasswordInput } }>) {
+    async resetPassword(c: Context<WorkerContextEnv, never, { out: { json: ResetPasswordInput } }>) {
         const { email, newPassword } = c.req.valid("json");
 
         const { success, notVerifiedEmail, wrongSigningMethod } = await this.authService.resetPassword(email, newPassword)

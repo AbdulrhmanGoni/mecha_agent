@@ -1,11 +1,12 @@
 import { Context } from "hono";
 import { InstructionsService } from "../services/InstructionsService.ts";
 import instructionsResponsesMessages from "../constant/response-messages/instructionsResponsesMessages.ts";
+import type { WorkerContextEnv } from "../worker/runtime/dependencies.ts";
 
 export class InstructionsController {
     constructor(private readonly instructionsService: InstructionsService) { }
 
-    async insert(c: Context<{ Variables: { userEmail: string } }, never, { out: { json: NewInstructionInput[] } }>) {
+    async insert(c: Context<WorkerContextEnv, never, { out: { json: NewInstructionInput[] } }>) {
         const instructions = c.req.valid("json");
         const userEmail = c.get("userEmail");
         const datasetId = c.req.query("datasetId") as string;
@@ -23,7 +24,7 @@ export class InstructionsController {
         return c.json({ result: instructionsResponsesMessages.failedInsert }, 400);
     }
 
-    async query(c: Context<{ Variables: { userEmail: string } }, never, { out: { query: QueryInstructionParams } }>) {
+    async query(c: Context<WorkerContextEnv, never, { out: { query: QueryInstructionParams } }>) {
         const userEmail = c.get("userEmail");
         const { page, pageSize, datasetId, searchText } = c.req.valid("query");
 
@@ -45,7 +46,7 @@ export class InstructionsController {
         return c.json({ result });
     }
 
-    async update(c: Context<{ Variables: { userEmail: string } }, never, { out: { json: UpdateInstructionInput[] } }>) {
+    async update(c: Context<WorkerContextEnv, never, { out: { json: UpdateInstructionInput[] } }>) {
         const instructions = c.req.valid("json");
 
         const result = await this.instructionsService.update(instructions);
@@ -57,7 +58,7 @@ export class InstructionsController {
         return c.json({ result: instructionsResponsesMessages.failedUpdate }, 400);
     }
 
-    async remove(c: Context<{ Variables: { userEmail: string } }, never, { out: { json: string[] } }>) {
+    async remove(c: Context<WorkerContextEnv, never, { out: { json: string[] } }>) {
         const instructionsIds = c.req.valid("json");
         const userEmail = c.get("userEmail");
         const result = await this.instructionsService.remove(userEmail, instructionsIds);

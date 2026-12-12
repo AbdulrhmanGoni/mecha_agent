@@ -1,47 +1,18 @@
 import { Hono } from "hono";
-import { GuardService } from "../services/GuardService.ts";
-// import { readPermission, writePermission } from "../constant/permissions.ts";
-import { SubscriptionsController } from "../controllers/SubscriptionsController.ts";
+import type { Context } from "hono";
+import type { WorkerContextEnv } from "../worker/runtime/dependencies.ts";
 
-export default function subscriptionsRoutesBuilder(
-    subscriptionsController: SubscriptionsController,
-    _guardService: GuardService,
-) {
-    const subscriptionsRoutes = new Hono();
+export default function subscriptionsRoutesBuilder() {
+    const subscriptionsRoutes = new Hono<WorkerContextEnv>();
 
     subscriptionsRoutes.get(
         '/plans',
-        subscriptionsController.getPlans.bind(subscriptionsController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.subscriptionsController.getPlans(c)
     );
 
-    // subscriptionsRoutes.get(
-    //     '/sessions/new',
-    //     guardService.guardRoute({ permissions: [readPermission, writePermission] }),
-    //     subscriptionsController.createSubscriptionSession.bind(subscriptionsController)
-    // );
-
-    // subscriptionsRoutes.get(
-    //     '/sessions/successful-checkout',
-    //     guardService.guardRoute({ permissions: [readPermission] }),
-    //     subscriptionsController.onCheckoutSuccess.bind(subscriptionsController)
-    // );
-
-    // subscriptionsRoutes.post(
-    //     '/webhook',
-    //     subscriptionsController.stripeWebhookHandler.bind(subscriptionsController)
-    // );
-
-    // subscriptionsRoutes.delete(
-    //     '/deactivate-subscription',
-    //     guardService.guardRoute({ permissions: [readPermission, writePermission] }),
-    //     subscriptionsController.deactivateSubscription.bind(subscriptionsController)
-    // );
-
-    // subscriptionsRoutes.patch(
-    //     '/activate-subscription',
-    //     guardService.guardRoute({ permissions: [readPermission, writePermission] }),
-    //     subscriptionsController.activateSubscription.bind(subscriptionsController)
-    // );
+    // Session, checkout, webhook and (de)activation routes stay disabled until
+    // a real payment gateway is wired; see Plan.md.
 
     return subscriptionsRoutes;
 };

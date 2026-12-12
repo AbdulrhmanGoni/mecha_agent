@@ -114,14 +114,34 @@ function parseEnvironmentVariables(
 /**
  * Seeds the environment snapshot for the current isolate.
  *
- * The Worker calls this once per request with its bindings, and the Node test
- * harness calls it once with the local test values.
+ * The Worker calls this for every request with its bindings and the Node test
+ * harness calls it with the local test values. Repeated identical bindings are
+ * ignored, so the schema is parsed once per isolate instead of once per
+ * request. Tests that need a different snapshot can call this again with new
+ * values.
  */
 export function initializeEnvVariables(
     values: Record<string, string | undefined>,
 ): void {
+    if (source && haveSameValues(source, values)) {
+        return;
+    }
+
     source = values;
     cached = undefined;
+}
+
+function haveSameValues(
+    current: Record<string, string | undefined>,
+    next: Record<string, string | undefined>,
+): boolean {
+    const currentKeys = Object.keys(current);
+
+    if (currentKeys.length !== Object.keys(next).length) {
+        return false;
+    }
+
+    return currentKeys.every((key) => current[key] === next[key]);
 }
 
 export function getEnvVariables(): EnvironmentVariables {

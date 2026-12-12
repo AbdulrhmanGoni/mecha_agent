@@ -1,43 +1,46 @@
 import { Hono } from "hono";
+import type { Context } from "hono";
 import createDatasetInputValidator from "../validation/datasets/createDatasetInputValidator.ts";
-import { DatasetsController } from "../controllers/DatasetsController.ts";
 import { writePermission } from "../constant/permissions.ts";
-import { GuardService } from "../services/GuardService.ts";
 import updateDatasetInputValidator from "../validation/datasets/updateDatasetInputValidator.ts";
+import { guardRoute } from "../middlewares/guardMiddleware.ts";
+import type { WorkerContextEnv } from "../worker/runtime/dependencies.ts";
 
-export default function datasetsRoutesBuilder(
-    datasetsController: DatasetsController,
-    guardService: GuardService
-) {
-    const datasetsRoutes = new Hono();
+export default function datasetsRoutesBuilder() {
+    const datasetsRoutes = new Hono<WorkerContextEnv>();
 
-    datasetsRoutes.use(guardService.guardRoute({ permissions: [writePermission] }));
+    datasetsRoutes.use(guardRoute({ permissions: [writePermission] }));
 
     datasetsRoutes.post(
         '/',
         createDatasetInputValidator,
-        datasetsController.create.bind(datasetsController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.datasetsController.create(c)
     );
 
     datasetsRoutes.get(
         '/',
-        datasetsController.getAll.bind(datasetsController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.datasetsController.getAll(c)
     );
 
     datasetsRoutes.get(
         '/:datasetId',
-        datasetsController.getOne.bind(datasetsController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.datasetsController.getOne(c)
     );
 
     datasetsRoutes.delete(
         '/:datasetId',
-        datasetsController.delete.bind(datasetsController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.datasetsController.delete(c)
     );
 
     datasetsRoutes.patch(
         '/:datasetId',
         updateDatasetInputValidator,
-        datasetsController.update.bind(datasetsController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.datasetsController.update(c)
     );
 
     return datasetsRoutes;

@@ -1,9 +1,11 @@
-import { Hono, type Context } from "hono";
-import type { WorkerEnv } from "./env.ts";
-import { buildWorkerApp } from "./runtime/app.ts";
-import { WorkerRequestLifecycle } from "./runtime/lifecycle.ts";
+import { Hono } from "hono";
+import type { WorkerContextEnv } from "./runtime/dependencies.ts";
+import bootstrapRoutes from "../routes/bootstrap.ts";
+import globalErrorsHandler from "../helpers/globalErrorsHandler.ts";
 
-export const app = new Hono<{ Bindings: WorkerEnv }>();
+export const app = new Hono<WorkerContextEnv>();
+
+app.onError(globalErrorsHandler);
 
 app.get("/health-check", (c) =>
   c.json({
@@ -14,22 +16,9 @@ app.get("/health-check", (c) =>
   }),
 );
 
-const proxyToApplication = async (
-  c: Context<{ Bindings: WorkerEnv }>,
-) => {
-  const lifecycle = new WorkerRequestLifecycle();
-
-  try {
-    const application = await buildWorkerApp(c.env, lifecycle);
-    return await application.fetch(
-      c.req.raw,
-      c.env,
-      c.executionCtx as unknown as ExecutionContext,
-    );
-  } finally {
-    c.executionCtx.waitUntil(lifecycle.close());
-  }
-};
-
-app.all("/api", proxyToApplication);
-app.all("/api/*", proxyToApplication);
+/**
+ * The API route tree is built once at module scope. `withWorkerDependencies`
+ * (registered inside the API app) still creates a fresh lifecycle, database
+ * client, services and controllers for every request.
+ */
+app.route("/api", bootstrapRoutes());

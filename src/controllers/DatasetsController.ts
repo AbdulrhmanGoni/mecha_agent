@@ -1,11 +1,12 @@
 import { Context } from "hono";
 import { DatasetsService } from "../services/DatasetsService.ts";
 import datasetsResponsesMessages from "../constant/response-messages/datasetsResponsesMessages.ts";
+import type { WorkerContextEnv } from "../worker/runtime/dependencies.ts";
 
 export class DatasetsController {
     constructor(private datasetsService: DatasetsService) { }
 
-    async create(c: Context<{ Variables: { userEmail: string } }, never, { out: { json: CreateDatasetInput } }>) {
+    async create(c: Context<WorkerContextEnv, never, { out: { json: CreateDatasetInput } }>) {
         const dataset = c.req.valid("json");
         const userEmail = c.get("userEmail");
         const result = await this.datasetsService.create(userEmail, dataset);
@@ -17,7 +18,7 @@ export class DatasetsController {
         return c.json({ error: datasetsResponsesMessages.failedCreation }, 400);
     }
 
-    async getOne(c: Context<{ Variables: { userEmail: string } }>) {
+    async getOne(c: Context<WorkerContextEnv>) {
         const userEmail = c.get("userEmail");
         const datasetId = c.req.param("datasetId") as string;
         const result = await this.datasetsService.getOne(datasetId, userEmail);
@@ -29,7 +30,7 @@ export class DatasetsController {
         return c.json({ error: "Failed to fetch the dataset, Maybe it doen't exist" }, 400);
     }
 
-    async getAll(c: Context<{ Variables: { userEmail: string } }>) {
+    async getAll(c: Context<WorkerContextEnv>) {
         const userEmail = c.get("userEmail");
         const result = await this.datasetsService.getAll(userEmail);
 
@@ -40,7 +41,7 @@ export class DatasetsController {
         return c.json({ error: "Failed to fetch your datasets" }, 400);
     }
 
-    async delete(c: Context<{ Variables: { userEmail: string } }>) {
+    async delete(c: Context<WorkerContextEnv>) {
         const datasetId = c.req.param("datasetId") as string;
         const userEmail = c.get("userEmail");
         const result = await this.datasetsService.delete({ datasetId, userEmail });
@@ -52,7 +53,7 @@ export class DatasetsController {
         return c.json({ error: datasetsResponsesMessages.failedDeletion }, 400);
     }
 
-    async update(c: Context<{ Variables: { userEmail: string } }, never, { out: { json: UpdateDatasetInput } }>) {
+    async update(c: Context<WorkerContextEnv, never, { out: { json: UpdateDatasetInput } }>) {
         const updateData = c.req.valid("json");
 
         if (!Object.keys(updateData).length) {

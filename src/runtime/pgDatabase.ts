@@ -56,6 +56,12 @@ export class PgDatabaseClient implements DatabaseClient {
         });
     }
 
+    /**
+     * Opens the connection on demand. The Worker keeps one client per request
+     * but only pays for the connection when the first query (or transaction)
+     * actually runs, so 404s, CORS preflights and Redis-only routes don't
+     * touch Hyperdrive.
+     */
     async connect(): Promise<void> {
         if (this.connected) {
             return;
@@ -77,6 +83,8 @@ export class PgDatabaseClient implements DatabaseClient {
         options: QueryObjectOptions | string,
         args?: unknown[],
     ): Promise<QueryResult<T>> {
+        await this.connect();
+
         const query = normalizeOptions(options, args);
         const result = await this.client.query(
             query.text,
@@ -90,7 +98,7 @@ export class PgDatabaseClient implements DatabaseClient {
     }
 
     createTransaction(name: string): DatabaseTransaction {
-        return new PgTransaction(this.client, name);
+        return new PgTransaction(this.client, () => this.connect(), name);
     }
 
     async end(): Promise<void> {
@@ -110,6 +118,7 @@ class PgTransaction implements DatabaseTransaction {
 
     constructor(
         private readonly client: Client,
+        private readonly ensureConnected: () => Promise<void>,
         private readonly name: string,
     ) {}
 
@@ -118,6 +127,7 @@ class PgTransaction implements DatabaseTransaction {
             throw new Error(`Transaction '${this.name}' cannot be started`);
         }
 
+        await this.ensureConnected();
         await this.client.query("BEGIN");
         this.active = true;
     }

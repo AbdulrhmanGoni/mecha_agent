@@ -134,3 +134,37 @@ describe("non-production environment validation", () => {
         );
     });
 });
+
+describe("environment snapshot reuse", () => {
+    it("keeps the parsed snapshot when the Worker repeats identical bindings", () => {
+        const bindings = {
+            ENVIRONMENT: "testing",
+            VECTOR_DB_HOST: "localhost",
+            JWT_SECRET_KEY: "snapshot-secret",
+        };
+
+        initializeEnvVariables(bindings);
+        const first = getEnvVariables();
+
+        initializeEnvVariables({ ...bindings });
+
+        expect(getEnvVariables()).toBe(first);
+    });
+
+    it("re-parses when the bindings change", () => {
+        initializeEnvVariables({
+            ENVIRONMENT: "testing",
+            VECTOR_DB_HOST: "localhost",
+            JWT_SECRET_KEY: "snapshot-secret",
+        });
+        const first = getEnvVariables();
+
+        initializeEnvVariables({
+            ENVIRONMENT: "testing",
+            VECTOR_DB_HOST: "localhost",
+            JWT_SECRET_KEY: "another-secret",
+        });
+
+        expect(getEnvVariables()).not.toBe(first);
+    });
+});

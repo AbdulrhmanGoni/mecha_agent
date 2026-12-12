@@ -1,42 +1,45 @@
 import { Hono } from "hono";
-import { InstructionsController } from "../controllers/InstructionsController.ts";
+import type { Context } from "hono";
 import insertInstructionsInputValidator from "../validation/instructions/insertInstructionsInputValidator.ts";
 import removeInstructionsInputValidator from "../validation/instructions/removeInstructionsInputValidator.ts";
 import updateInstructionsInputValidator from "../validation/instructions/updateInstructionsInputValidator.ts";
 import queryInstructionsParamsValidator from "../validation/instructions/queryInstructionsParamsValidator.ts";
-import { GuardService } from "../services/GuardService.ts";
 import { readPermission, writePermission } from "../constant/permissions.ts";
+import { guardRoute } from "../middlewares/guardMiddleware.ts";
+import type { WorkerContextEnv } from "../worker/runtime/dependencies.ts";
 
-export default function instructionsRoutesBuilder(
-    instructionsController: InstructionsController,
-    guardService: GuardService
-) {
-    const instructionsRoutes = new Hono();
+export default function instructionsRoutesBuilder() {
+    const instructionsRoutes = new Hono<WorkerContextEnv>();
 
     instructionsRoutes.get(
         '/',
-        guardService.guardRoute({ permissions: [readPermission] }),
+        guardRoute({ permissions: [readPermission] }),
         queryInstructionsParamsValidator,
-        instructionsController.query.bind(instructionsController),
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.instructionsController.query(c),
     );
 
-    instructionsRoutes.use(guardService.guardRoute({ permissions: [writePermission] }));
+    instructionsRoutes.use(guardRoute({ permissions: [writePermission] }));
+
     instructionsRoutes.post(
         '/',
         insertInstructionsInputValidator,
-        instructionsController.insert.bind(instructionsController),
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.instructionsController.insert(c),
     );
 
     instructionsRoutes.patch(
         '/',
         updateInstructionsInputValidator,
-        instructionsController.update.bind(instructionsController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.instructionsController.update(c)
     );
 
     instructionsRoutes.delete(
         '/',
         removeInstructionsInputValidator,
-        instructionsController.remove.bind(instructionsController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.instructionsController.remove(c)
     );
 
     return instructionsRoutes;

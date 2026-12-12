@@ -1,11 +1,12 @@
 import { Context } from "hono";
 import { AgentsService } from "../services/AgentsService.ts";
 import AgentsResponseMessages from "../constant/response-messages/agentsResponsesMessages.ts";
+import type { WorkerContextEnv } from "../worker/runtime/dependencies.ts";
 
 export class AgentsController {
     constructor(private agentsService: AgentsService) { }
 
-    async create(c: Context<{ Variables: { userEmail: string } }, never, { out: { json: CreateAgentFormData } }>) {
+    async create(c: Context<WorkerContextEnv, never, { out: { json: CreateAgentFormData } }>) {
         const formData = c.req.valid("json");
         const userEmail = c.get("userEmail");
         const result = await this.agentsService.create(userEmail, formData);
@@ -17,7 +18,7 @@ export class AgentsController {
         return c.json({ error: AgentsResponseMessages.failedAgentCreation }, 400);
     }
 
-    async getOne(c: Context<{ Variables: { userEmail: string } }>) {
+    async getOne(c: Context<WorkerContextEnv>) {
         const agentId = c.req.param("agentId") as string;
         const userEmail = c.get("userEmail");
         const isPublishedAgent = c.req.query("published") == "yes";
@@ -34,7 +35,7 @@ export class AgentsController {
         return c.json({ error: AgentsResponseMessages.notFoundAgent }, 404);
     }
 
-    async getPublishedAgent(c: Context<{ Variables: { userEmail: string } }>) {
+    async getPublishedAgent(c: Context<WorkerContextEnv>) {
         const agentId = c.req.param("agentId") as string;
         const result = await this.agentsService.getPublishedAgent(agentId)
 
@@ -45,13 +46,13 @@ export class AgentsController {
         return c.json({ error: AgentsResponseMessages.notFoundAgent }, 404);
     }
 
-    async getAll(c: Context<{ Variables: { userEmail: string } }>) {
+    async getAll(c: Context<WorkerContextEnv>) {
         const userEmail = c.get("userEmail");
         const result = await this.agentsService.getAll(userEmail);
         return c.json({ result }, 200);
     }
 
-    async publishAgent(c: Context<{ Variables: { userEmail: string } }>) {
+    async publishAgent(c: Context<WorkerContextEnv>) {
         const agentId = c.req.param("agentId") as string;
         const userEmail = c.get("userEmail");
 
@@ -66,7 +67,7 @@ export class AgentsController {
         }
     }
 
-    async unpublishAgent(c: Context<{ Variables: { userEmail: string } }>) {
+    async unpublishAgent(c: Context<WorkerContextEnv>) {
         const agentId = c.req.param("agentId") as string;
         const userEmail = c.get("userEmail");
 
@@ -79,7 +80,7 @@ export class AgentsController {
         }
     }
 
-    async setDataset(c: Context<{ Variables: { userEmail: string } }>) {
+    async setDataset(c: Context<WorkerContextEnv>) {
         const agentId = c.req.param("agentId") as string;
         const datasetId = c.req.query("datasetId");
         const action = c.req.query("action");
@@ -113,7 +114,7 @@ export class AgentsController {
         }
     }
 
-    async delete(c: Context<{ Variables: { userEmail: string } }>) {
+    async delete(c: Context<WorkerContextEnv>) {
         const agentId = c.req.param("agentId") as string;
         const userEmail = c.get("userEmail");
         const result = await this.agentsService.delete(agentId, userEmail);
@@ -125,7 +126,7 @@ export class AgentsController {
         return c.json({ error: AgentsResponseMessages.failedAgentDeletion }, 400);
     }
 
-    async update(c: Context<{ Variables: { userEmail: string } }, never, { out: { json: UpdateAgentFormData } }>) {
+    async update(c: Context<WorkerContextEnv, never, { out: { json: UpdateAgentFormData } }>) {
         const agentId = c.req.param("agentId") as string;
         const updateData = c.req.valid("json");
         const userEmail = c.get("userEmail");

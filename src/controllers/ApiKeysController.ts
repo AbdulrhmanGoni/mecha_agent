@@ -2,11 +2,12 @@ import { Context } from "hono";
 import { ApiKeysService } from "../services/ApiKeysService.ts";
 import { HTTPException } from 'hono/http-exception';
 import apiKeysResponseMessages from "../constant/response-messages/apiKeysResponsesMessages.ts";
+import type { WorkerContextEnv } from "../worker/runtime/dependencies.ts";
 
 export class ApiKeysController {
     constructor(private apiKeysService: ApiKeysService) { }
 
-    async create(c: Context<{ Variables: { userEmail: string } }, never, { out: { json: CreateApiKeyInput } }>) {
+    async create(c: Context<WorkerContextEnv, never, { out: { json: CreateApiKeyInput } }>) {
         const body = c.req.valid("json");
         const userEmail = c.get("userEmail");
         const result = await this.apiKeysService.create(
@@ -25,14 +26,14 @@ export class ApiKeysController {
         throw new HTTPException(400, { message: apiKeysResponseMessages.failedKeyCreation })
     }
 
-    async getAll(c: Context<{ Variables: { userEmail: string } }, never, { out: { query: ListApiKeysParams } }>) {
+    async getAll(c: Context<WorkerContextEnv, never, { out: { query: ListApiKeysParams } }>) {
         const userEmail = c.get("userEmail");
         const query = c.req.valid("query");
         const result = await this.apiKeysService.getAll(userEmail, query);
         return c.json({ result });
     }
 
-    async delete(c: Context<{ Variables: { userEmail: string } }, never, { out: { json: string[] } }>) {
+    async delete(c: Context<WorkerContextEnv, never, { out: { json: string[] } }>) {
         const keys = c.req.valid("json");
         const userEmail = c.get("userEmail");
         const deletedSuccessfully = await this.apiKeysService.delete(userEmail, keys);
@@ -44,7 +45,7 @@ export class ApiKeysController {
         throw new HTTPException(400, { message: apiKeysResponseMessages.failedKeyDeletion })
     }
 
-    async deactivate(c: Context<{ Variables: { userEmail: string } }, never, { out: { json: string[] } }>) {
+    async deactivate(c: Context<WorkerContextEnv, never, { out: { json: string[] } }>) {
         const keys = c.req.valid("json");
         const userEmail = c.get("userEmail");
         const deactivatedSuccessfully = await this.apiKeysService.deactivate(userEmail, keys);
@@ -56,7 +57,7 @@ export class ApiKeysController {
         throw new HTTPException(400, { message: apiKeysResponseMessages.failedKeyDeactivation })
     }
 
-    async activate(c: Context<{ Variables: { userEmail: string } }, never, { out: { json: string[] } }>) {
+    async activate(c: Context<WorkerContextEnv, never, { out: { json: string[] } }>) {
         const keys = c.req.valid("json");
         const userEmail = c.get("userEmail");
         const activatedSuccessfully = await this.apiKeysService.activate(userEmail, keys);

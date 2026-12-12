@@ -1,47 +1,50 @@
 import { Hono } from "hono";
-import { ApiKeysController } from "../controllers/ApiKeysController.ts";
+import type { Context } from "hono";
 import listApiKeysParamsValidator from "../validation/apiKeys/listApiKeysParamsValidator.ts";
 import createApiKeyInputValidator from "../validation/apiKeys/createApiKeyInputValidator.ts";
 import apiKeysIdsInputValidator from "../validation/apiKeys/apiKeysIdsInputValidator.ts";
-import { GuardService } from "../services/GuardService.ts";
 import { readPermission, writePermission } from "../constant/permissions.ts";
+import { guardRoute } from "../middlewares/guardMiddleware.ts";
+import type { WorkerContextEnv } from "../worker/runtime/dependencies.ts";
 
-export default function apiKeysRoutesBuilder(
-    apiKeysController: ApiKeysController,
-    guardService: GuardService
-) {
-    const apiKeysRoutes = new Hono();
+export default function apiKeysRoutesBuilder() {
+    const apiKeysRoutes = new Hono<WorkerContextEnv>();
 
     apiKeysRoutes.get('/',
-        guardService.guardRoute({ permissions: [readPermission] }),
+        guardRoute({ permissions: [readPermission] }),
         listApiKeysParamsValidator,
-        apiKeysController.getAll.bind(apiKeysController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.apiKeysController.getAll(c)
     );
 
-    apiKeysRoutes.use(guardService.guardRoute({ permissions: [writePermission] }));
+    apiKeysRoutes.use(guardRoute({ permissions: [writePermission] }));
 
     apiKeysRoutes.post(
         '/',
         createApiKeyInputValidator,
-        apiKeysController.create.bind(apiKeysController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.apiKeysController.create(c)
     );
 
     apiKeysRoutes.delete(
         '/',
         apiKeysIdsInputValidator,
-        apiKeysController.delete.bind(apiKeysController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.apiKeysController.delete(c)
     );
 
     apiKeysRoutes.patch(
         '/deactivate',
         apiKeysIdsInputValidator,
-        apiKeysController.deactivate.bind(apiKeysController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.apiKeysController.deactivate(c)
     );
 
     apiKeysRoutes.patch(
         '/activate',
         apiKeysIdsInputValidator,
-        apiKeysController.activate.bind(apiKeysController)
+        (c: Context<WorkerContextEnv>) =>
+            c.var.dependencies.controllers.apiKeysController.activate(c)
     );
 
     return apiKeysRoutes;

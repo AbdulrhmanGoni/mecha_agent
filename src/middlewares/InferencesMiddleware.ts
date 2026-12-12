@@ -1,5 +1,5 @@
 import type { Redis } from "@upstash/redis";
-import { Context, Next } from "hono";
+import type { Context, Next } from "hono";
 import chatsResponsesMessages from "../constant/response-messages/chatsResponsesMessages.ts";
 import { plans } from "../constant/plans.ts";
 import { SubscriptionsService } from "../services/SubscriptionsService.ts";
@@ -7,6 +7,7 @@ import {
     getTodayInferenceCount,
     incrementTodayInference,
 } from "../runtime/inferences.ts";
+import type { WorkerContextEnv } from "../worker/runtime/dependencies.ts";
 
 export class InferencesMiddleware {
     constructor(
@@ -14,7 +15,7 @@ export class InferencesMiddleware {
         private readonly subscriptionsService: SubscriptionsService
     ) { }
 
-    async trackInferences(c: Context<{ Variables: { userEmail: string, apiKeyId: string, noInference: boolean } }, never, never>, next: Next) {
+    async trackInferences(c: Context<WorkerContextEnv>, next: Next) {
         const userEmail = c.get("userEmail");
         const currentInferences = await getTodayInferenceCount(this.redis, userEmail);
 

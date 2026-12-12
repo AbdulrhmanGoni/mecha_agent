@@ -1,107 +1,39 @@
 import { Hono } from "hono";
 import chatsRoutesBuilder from "./chatsRoutes.ts";
 import instructionsRoutesBuilder from "./instructionsRoutes.ts";
-import { InstructionsController } from "../controllers/InstructionsController.ts";
-import { ChatsController } from "../controllers/ChatsController.ts";
-import { ApiKeysController } from "../controllers/ApiKeysController.ts";
 import apiKeysRoutesBuilder from "./apiKeysRoutes.ts";
-import { AuthController } from "../controllers/AuthController.ts";
 import authRoutesBuilder from "./authRoutes.ts";
 import agentsRoutesBuilder from "./agentsRoutes.ts";
 import datasetsRoutesBuilder from "./datasetsRoutes.ts";
-import { AgentsController } from "../controllers/AgentsController.ts";
-import { DatasetsController } from "../controllers/DatasetsController.ts";
-import { GuardService } from "../services/GuardService.ts";
-import { UsersController } from "../controllers/UsersController.ts";
 import usersRoutesBuilder from "./usersRoutes.ts";
 import globalErrorsHandler from "../helpers/globalErrorsHandler.ts";
-import { InferencesMiddleware } from "../middlewares/InferencesMiddleware.ts";
 import subscriptionsRoutesBuilder from "./subscriptionsRoutes.ts";
-import { SubscriptionsController } from "../controllers/SubscriptionsController.ts";
-import { BackgroundTasksController } from "../controllers/BackgroundTasksController.ts";
 import backgroundTasksRoutesBuilder from "./backgroundTasksRoutes.ts";
+import {
+    withWorkerDependencies,
+    type WorkerContextEnv,
+} from "../worker/runtime/dependencies.ts";
 
-type RoutesDependencies = {
-    controllers: {
-        usersController: UsersController;
-        agentsController: AgentsController;
-        datasetsController: DatasetsController;
-        instructionsController: InstructionsController;
-        apiKeysController: ApiKeysController;
-        chatsController: ChatsController;
-        authController: AuthController;
-        subscriptionsController: SubscriptionsController;
-        backgroundTasksController: BackgroundTasksController;
-    },
-    middlewares: {
-        inferencesMiddleware: InferencesMiddleware;
-    },
-    services: {
-        guardService: GuardService;
-    }
-}
+/**
+ * Builds the API route tree once. Request-scoped services, controllers and the
+ * database lifecycle are created by `withWorkerDependencies` for each request.
+ */
+export default function bootstrapRoutes() {
+    const api = new Hono<WorkerContextEnv>();
 
-export default function bootstrapRoutes(dependencies: RoutesDependencies) {
-    const usersRoutes = usersRoutesBuilder(
-        dependencies.controllers.usersController,
-        dependencies.services.guardService
-    );
+    api.use("*", withWorkerDependencies);
 
-    const authRoutes = authRoutesBuilder(
-        dependencies.controllers.authController,
-        dependencies.services.guardService,
-    );
+    api.route('/auth', authRoutesBuilder());
+    api.route('/users', usersRoutesBuilder());
+    api.route('/agents', agentsRoutesBuilder());
+    api.route('/instructions', instructionsRoutesBuilder());
+    api.route('/api-keys', apiKeysRoutesBuilder());
+    api.route('/chats', chatsRoutesBuilder());
+    api.route('/datasets', datasetsRoutesBuilder());
+    api.route('/subscriptions', subscriptionsRoutesBuilder());
+    api.route('/background-tasks', backgroundTasksRoutesBuilder());
 
-    const agentsRoutes = agentsRoutesBuilder(
-        dependencies.controllers.agentsController,
-        dependencies.services.guardService
-    );
+    api.onError(globalErrorsHandler);
 
-    const instructionsRoutes = instructionsRoutesBuilder(
-        dependencies.controllers.instructionsController,
-        dependencies.services.guardService
-    );
-
-    const apiKeysRoutes = apiKeysRoutesBuilder(
-        dependencies.controllers.apiKeysController,
-        dependencies.services.guardService
-    );
-
-    const chatsRoutes = chatsRoutesBuilder(
-        dependencies.controllers.chatsController,
-        dependencies.services.guardService,
-        dependencies.middlewares.inferencesMiddleware
-    );
-
-    const datasetsRoutes = datasetsRoutesBuilder(
-        dependencies.controllers.datasetsController,
-        dependencies.services.guardService
-    );
-
-    const subscriptionsRoutes = subscriptionsRoutesBuilder(
-        dependencies.controllers.subscriptionsController,
-        dependencies.services.guardService,
-    );
-
-    const backgroundTasksRoutes = backgroundTasksRoutesBuilder(
-        dependencies.controllers.backgroundTasksController
-    );
-
-    const api = new Hono();
-
-    api.route('/auth', authRoutes);
-    api.route('/users', usersRoutes);
-    api.route('/agents', agentsRoutes);
-    api.route('/instructions', instructionsRoutes);
-    api.route('/api-keys', apiKeysRoutes);
-    api.route('/chats', chatsRoutes);
-    api.route('/datasets', datasetsRoutes);
-    api.route('/subscriptions', subscriptionsRoutes);
-    api.route('/background-tasks', backgroundTasksRoutes);
-
-    const app = new Hono().route("/api", api);
-
-    app.onError(globalErrorsHandler)
-
-    return app
+    return api;
 };

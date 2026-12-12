@@ -1,6 +1,7 @@
 import { Context } from "hono";
 import { ChatsService } from "../services/ChatsService.ts";
 import chatsResponsesMessages from "../constant/response-messages/chatsResponsesMessages.ts";
+import type { WorkerContextEnv } from "../worker/runtime/dependencies.ts";
 
 export class ChatsController {
     constructor(private chatsService: ChatsService) { }
@@ -27,14 +28,14 @@ export class ChatsController {
         return c.body(response!, 200, { chatId: chatId || "" });
     }
 
-    startPrivateChat(c: Context<{ Variables: { userEmail: string } }>) {
+    startPrivateChat(c: Context<WorkerContextEnv>) {
         const agentId = c.req.query("agentId") as string;
         const isAnonymous = c.req.query("anonymous") == "yes";
         const userEmail = c.get("userEmail");
         return this.startChat(c, { agentId, userEmail, isAnonymous })
     }
 
-    startPublicChat(c: Context<{ Variables: { userEmail: string } }>) {
+    startPublicChat(c: Context<WorkerContextEnv>) {
         const agentId = c.req.query("agentId") as string;
         const userEmail = c.get("userEmail");
         return this.startChat(c, { agentId, userEmail, isAnonymous: true })
@@ -62,7 +63,7 @@ export class ChatsController {
         return c.body(response!, 200);
     }
 
-    continuePrivateChat(c: Context<{ Variables: { userEmail: string } }>) {
+    continuePrivateChat(c: Context<WorkerContextEnv>) {
         const chatId = c.req.param("chatId") as string;
         const agentId = c.req.query("agentId") as string;
         const isAnonymous = c.req.query("anonymous") == "yes";
@@ -70,14 +71,14 @@ export class ChatsController {
         return this.continueChat(c, { chatId, agentId, userEmail, isAnonymous })
     }
 
-    continuePublicChat(c: Context<{ Variables: { userEmail: string, agentId: string } }>) {
+    continuePublicChat(c: Context<WorkerContextEnv>) {
         const agentId = c.req.query("agentId") as string;
         const userEmail = c.get("userEmail");
         const chatId = c.req.param("chatId") as string;
         return this.continueChat(c, { chatId, agentId, userEmail, isAnonymous: true })
     }
 
-    async getChats(c: Context<{ Variables: { userEmail: string } }>) {
+    async getChats(c: Context<WorkerContextEnv>) {
         const agentId = c.req.query("agentId") as string;
         const userEmail = c.get("userEmail");
         const result = await this.chatsService.getChats({
@@ -111,7 +112,7 @@ export class ChatsController {
         });
     }
 
-    async getPublicChatMessages(c: Context<{ Variables: { userEmail: string } }>) {
+    async getPublicChatMessages(c: Context<WorkerContextEnv>) {
         const agentId = c.req.query("agentId") as string;
         const chatId = c.req.param("chatId") as string;
         const userEmail = c.get("userEmail");
@@ -124,7 +125,7 @@ export class ChatsController {
         });
     }
 
-    async deleteChat(c: Context<{ Variables: { userEmail: string } }>) {
+    async deleteChat(c: Context<WorkerContextEnv>) {
         const agentId = c.req.query("agentId") as string;
         const chatId = c.req.param("chatId") as string;
         const userEmail = c.get("userEmail");
