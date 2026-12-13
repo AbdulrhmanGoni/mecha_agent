@@ -60,17 +60,6 @@ services:
     networks:
       - development-network
 
-  dev-stripe-cli:
-    image: stripe/stripe-cli:latest
-    container_name: dev_stripe_cli_container
-    command: listen --all-snapshot -f host.docker.internal:8787/api/subscriptions/webhook
-    volumes:
-      - dev_stripe_config:/root/.config/stripe
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    networks:
-      - development-network
-
 networks:
   development-network:
     driver: bridge
@@ -79,4 +68,3 @@ volumes:
   dev_database_storage:
   qdrant_storage:
   dev_redis_data:
-  dev_stripe_config:

@@ -110,8 +110,7 @@ QStash                http://localhost:6666
 Ollama (host)         http://localhost:11434
 ```
 
-Wrangler hot-reloads the Worker when files under `src` change. The Stripe CLI
-runs in Docker and reaches the host Worker through `host.docker.internal`.
+Wrangler hot-reloads the Worker when files under `src` change.
 
 To stop the Docker services:
 
