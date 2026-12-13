@@ -4,7 +4,7 @@ import { MechaTester } from "../../helpers/mechaTester.ts";
 import type { JwtService } from "../../../src/services/JwtService.ts";
 import type { TestDatabase } from "../../helpers/testDatabase.ts";
 import { testingUserCredentials } from "../../mock/data/mockUsers.ts";
-import authResponsesMessages from "../../../src/constant/response-messages/authResponsesMessages.ts";
+import authResponsesMessages, { authErrorCodes } from "../../../src/constant/response-messages/authResponsesMessages.ts";
 
 export default function signUpTests({ db }: { db: TestDatabase }) {
     const endpoint = "/api/auth/sign-up";
@@ -26,9 +26,10 @@ export default function signUpTests({ db }: { db: TestDatabase }) {
                 .json(signUpInput)
                 .send()
 
-            const res = await response.json<{ error: string }>()
+            const res = await response.json<{ error: string, code?: string }>()
 
             expect(res.error).toMatch(/password/g);
+            expect(res.code).toBe(authErrorCodes.validationFailed);
         });
 
         it("Should return validation error because of the invalid email", async () => {
@@ -43,9 +44,10 @@ export default function signUpTests({ db }: { db: TestDatabase }) {
                 .json(signUpInput)
                 .send()
 
-            const res = await response.json<{ error: string }>()
+            const res = await response.json<{ error: string, code?: string }>()
 
             expect(res.error).toMatch(/email/g);
+            expect(res.code).toBe(authErrorCodes.validationFailed);
         });
 
         it("Should return validation error because of a missing field", async () => {
@@ -60,10 +62,11 @@ export default function signUpTests({ db }: { db: TestDatabase }) {
                 .json(signUpInput)
                 .send()
 
-            const res = await response.json<{ error: string }>()
+            const res = await response.json<{ error: string, code?: string }>()
 
             expect(res.error).toMatch(/signingMethod/g);
             expect(res.error).toMatch(/invalid option/i);
+            expect(res.code).toBe(authErrorCodes.validationFailed);
         });
 
         it("Should succeed to sign up because of the correct credentials", async () => {
@@ -89,9 +92,10 @@ export default function signUpTests({ db }: { db: TestDatabase }) {
                 .json(testingUserCredentials)
                 .send()
 
-            const res = await response.json<{ error: string }>()
+            const res = await response.json<{ error: string, code?: string }>()
 
             expect(res.error).toBe(authResponsesMessages.userAlreadyExisting);
+            expect(res.code).toBe(authErrorCodes.userAlreadyExisting);
         });
 
         it("Should succeed sign in because the user is already existing and using 'signing-existing-user' query parameter", async () => {
@@ -108,6 +112,23 @@ export default function signUpTests({ db }: { db: TestDatabase }) {
                 email: testingUserCredentials.email,
                 avatar: null,
             });
+        });
+
+        it("Should fail to sign up with credentials because the email is not verified", async () => {
+            const email = `${crypto.randomUUID()}@example.com`;
+
+            const response = await new MechaTester(email).post(endpoint)
+                .json({
+                    username: "unverifieduser",
+                    email,
+                    password: "password123",
+                    signingMethod: "credentials"
+                })
+                .send();
+
+            const res = await response.json<{ error: string, code?: string }>();
+            expect(res.error).toBe(authResponsesMessages.notVerifiedEmail);
+            expect(res.code).toBe(authErrorCodes.notVerifiedEmail);
         });
     });
 };

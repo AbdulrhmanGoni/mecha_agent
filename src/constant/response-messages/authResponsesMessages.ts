@@ -17,4 +17,26 @@ const authResponsesMessages = {
     tooManyTries: "Too many login attempts. Please try again after 30 minutes.",
 }
 
+// Paired with the messages above; keep in sync with the client's authErrors.ts.
+export const authErrorCodes = {
+    wrongCredentials: "wrong_credentials",
+    noUser: "no_user",
+    userSignedUpWithAnotherMethod: "wrong_signing_method",
+    userAlreadyExisting: "user_already_exists",
+    notVerifiedEmail: "not_verified_email",
+    failedToSendOTP: "failed_to_send_otp",
+    failedToVerifyOTP: "failed_to_verify_otp",
+
+    wrongCurrentPassword: "wrong_current_password",
+    passwordCantBeChanged: "password_cant_be_changed",
+    unexpectedChangePasswordError: "unexpected_error",
+
+    resetPasswordFailed: "unexpected_error",
+    tooManyTries: "too_many_tries",
+
+    validationFailed: "validation_failed",
+} as const;
+
+export type AuthErrorCode = typeof authErrorCodes[keyof typeof authErrorCodes];
+
 export default authResponsesMessages

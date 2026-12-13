@@ -1,6 +1,6 @@
 import { Context } from "hono";
 import { AuthService } from "../services/AuthService.ts";
-import authResponsesMessages from "../constant/response-messages/authResponsesMessages.ts";
+import authResponsesMessages, { authErrorCodes } from "../constant/response-messages/authResponsesMessages.ts";
 import type { WorkerContextEnv } from "../worker/runtime/dependencies.ts";
 
 export class AuthController {
@@ -23,14 +23,14 @@ export class AuthController {
             }
 
             if (result.notSameSigningMethod) {
-                return c.json({ error: authResponsesMessages.userSignedUpWithAnotherMethod }, 400)
+                return c.json({ error: authResponsesMessages.userSignedUpWithAnotherMethod, code: authErrorCodes.userSignedUpWithAnotherMethod }, 400)
             }
 
-            return c.json({ error: authResponsesMessages.userAlreadyExisting }, 400)
+            return c.json({ error: authResponsesMessages.userAlreadyExisting, code: authErrorCodes.userAlreadyExisting }, 400)
         }
 
         if (result.notVerifiedEmail) {
-            return c.json({ error: authResponsesMessages.notVerifiedEmail }, 400)
+            return c.json({ error: authResponsesMessages.notVerifiedEmail, code: authErrorCodes.notVerifiedEmail }, 400)
         }
 
         throw new Error("Failed to sign up a new user");
@@ -45,18 +45,18 @@ export class AuthController {
         }
 
         if (result.tooManyTries) {
-            return c.json({ error: authResponsesMessages.tooManyTries }, 429);
+            return c.json({ error: authResponsesMessages.tooManyTries, code: authErrorCodes.tooManyTries }, 429);
         }
 
         if (result.wrongSigningMethod) {
-            return c.json({ error: authResponsesMessages.userSignedUpWithAnotherMethod }, 401);
+            return c.json({ error: authResponsesMessages.userSignedUpWithAnotherMethod, code: authErrorCodes.userSignedUpWithAnotherMethod }, 401);
         }
 
         if (result.noUser) {
-            return c.json({ error: authResponsesMessages.noUser }, 401);
+            return c.json({ error: authResponsesMessages.noUser, code: authErrorCodes.noUser }, 401);
         }
 
-        return c.json({ error: authResponsesMessages.wrongCredentials }, 401);
+        return c.json({ error: authResponsesMessages.wrongCredentials, code: authErrorCodes.wrongCredentials }, 401);
     }
 
     async verifyEmailRequest(c: Context<WorkerContextEnv, never, { out: { query: verifyEmailRequestInput } }>) {
@@ -72,7 +72,7 @@ export class AuthController {
             return c.json({ result: signature });
         }
 
-        return c.json({ error: authResponsesMessages.failedToSendOTP }, 400);
+        return c.json({ error: authResponsesMessages.failedToSendOTP, code: authErrorCodes.failedToSendOTP }, 400);
     }
 
     async verifyEmailResponse(c: Context<WorkerContextEnv, never, { out: { query: VerifyEmailResponseInput } }>) {
@@ -83,7 +83,7 @@ export class AuthController {
             return c.json({ result: true });
         }
 
-        return c.json({ error: authResponsesMessages.failedToVerifyOTP }, 400);
+        return c.json({ error: authResponsesMessages.failedToVerifyOTP, code: authErrorCodes.failedToVerifyOTP }, 400);
     }
 
     async changePassword(c: Context<WorkerContextEnv, never, { out: { json: ChangePasswordInput } }>) {
@@ -97,11 +97,11 @@ export class AuthController {
         }
 
         if (wrongPassword) {
-            return c.json({ error: authResponsesMessages.wrongCurrentPassword }, 400);
+            return c.json({ error: authResponsesMessages.wrongCurrentPassword, code: authErrorCodes.wrongCurrentPassword }, 400);
         }
 
         if (wrongSigningMethod) {
-            return c.json({ error: authResponsesMessages.passwordCantBeChanged }, 400);
+            return c.json({ error: authResponsesMessages.passwordCantBeChanged, code: authErrorCodes.passwordCantBeChanged }, 400);
         }
 
         throw new Error(authResponsesMessages.unexpectedChangePasswordError)
@@ -117,14 +117,13 @@ export class AuthController {
         }
 
         if (notVerifiedEmail) {
-            return c.json({ error: authResponsesMessages.notVerifiedEmail }, 400)
+            return c.json({ error: authResponsesMessages.notVerifiedEmail, code: authErrorCodes.notVerifiedEmail }, 400)
         }
 
         if (wrongSigningMethod) {
-            return c.json({ error: authResponsesMessages.passwordCantBeChanged }, 400)
+            return c.json({ error: authResponsesMessages.passwordCantBeChanged, code: authErrorCodes.passwordCantBeChanged }, 400)
         }
 
         throw new Error(authResponsesMessages.resetPasswordFailed)
     }
 }
-

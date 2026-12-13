@@ -1,6 +1,6 @@
 import { Context } from "hono";
 import { UsersService } from "../services/UsersService.ts";
-import authResponsesMessages from "../constant/response-messages/authResponsesMessages.ts";
+import authResponsesMessages, { authErrorCodes } from "../constant/response-messages/authResponsesMessages.ts";
 import usersResponsesMessages from "../constant/response-messages/usersResponsesMessages.ts";
 import { HTTPException } from "hono/http-exception";
 import type { WorkerContextEnv } from "../worker/runtime/dependencies.ts";
@@ -18,7 +18,7 @@ export class UsersController {
             return c.json({ result: user })
         }
 
-        return c.json({ error: authResponsesMessages.noUser }, 404)
+        return c.json({ error: authResponsesMessages.noUser, code: authErrorCodes.noUser }, 404)
     }
 
     async updateUserData(c: Context<WorkerContextEnv, never, { out: { json: UpdateUserData } }>) {

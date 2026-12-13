@@ -18,7 +18,7 @@ export default function schemaParser<SchemaT extends ZodRawShape, ValuesT = stri
                 ),
             ""
         );
-        return c.json({ error: errorMessage }, 400)
+        return c.json({ error: errorMessage, code: "validation_failed" }, 400)
     }
 
     return parsed.data
