@@ -31,7 +31,7 @@ your machine and start your contributions!
 
 ##### [Node.js](https://nodejs.org/)
 
-Node.js 22.12 or newer is required. The Worker runs on the Cloudflare `workerd`
+Node.js 24 or newer is required. The Worker runs on the Cloudflare `workerd`
 runtime through Wrangler, and all tooling runs on Node.
 
 ##### [Docker](https://www.docker.com/)
@@ -122,7 +122,7 @@ Press `Ctrl+C` to stop Wrangler.
 
 #### Tests :test_tube:
 
-Tests run on Node 22 with [Vitest](https://vitest.dev/). The suites live under
+Tests run on Node 24 with [Vitest](https://vitest.dev/). The suites live under
 `tests/unit`, `tests/runtime`, `tests/kv`, `tests/services`, and `tests/e2e`.
 
 Install the Node dependencies first:
