@@ -110,7 +110,7 @@ async function runMigrations(): Promise<void> {
 
     if (!databaseUrl) {
         throw new Error(
-            "DATABASE_URL is required for the e2e suite. Run 'npm run test:e2e'.",
+            "DATABASE_URL is required for the e2e suite. Run 'pnpm run test:e2e'.",
         );
     }
 

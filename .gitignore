@@ -6,6 +6,7 @@
 .vscode
 **/html-mails-templates/*.min.txt
 node_modules/
+pnpm-debug.log*
 .wrangler/
 dist/
 db/schema.sql

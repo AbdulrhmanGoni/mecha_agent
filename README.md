@@ -32,7 +32,10 @@ your machine and start your contributions!
 ##### [Node.js](https://nodejs.org/)
 
 Node.js 24 or newer is required. The Worker runs on the Cloudflare `workerd`
-runtime through Wrangler, and all tooling runs on Node.
+runtime through Wrangler, and all tooling runs on Node. This project uses
+[pnpm](https://pnpm.io/); Node ships [Corepack](https://nodejs.org/api/corepack.html),
+so run `corepack enable` once and `pnpm` will use the pinned version from
+`package.json`.
 
 ##### [Docker](https://www.docker.com/)
 
@@ -51,7 +54,7 @@ First clone the repository and enter the project directory:
 ```sh
 git clone https://github.com/AbdulrhmanGoni/mecha_agent.git
 cd mecha_agent
-npm install
+pnpm install
 ```
 
 ##### Environment variables :ledger:
@@ -83,10 +86,10 @@ Start the Docker services, apply the database schema, initialize the Qdrant
 collection, and pull the Ollama models:
 
 ```sh
-npm run dev:services
-npm run db:migrate
-npm run db:init-vector
-npm run models:pull
+pnpm run dev:services
+pnpm run db:migrate
+pnpm run db:init-vector
+pnpm run models:pull
 ```
 
 `db:init-vector` sizes the Qdrant collection for the selected `ENVIRONMENT`:
@@ -95,7 +98,7 @@ npm run models:pull
 Then start the Worker with Wrangler:
 
 ```sh
-npm run dev
+pnpm run dev
 ```
 
 The Worker listens on <http://localhost:8787>. The supporting services are
@@ -115,7 +118,7 @@ Wrangler hot-reloads the Worker when files under `src` change.
 To stop the Docker services:
 
 ```sh
-npm run dev:stop
+pnpm run dev:stop
 ```
 
 Press `Ctrl+C` to stop Wrangler.
@@ -128,19 +131,19 @@ Tests run on Node 24 with [Vitest](https://vitest.dev/). The suites live under
 Install the Node dependencies first:
 
 ```sh
-npm install
+pnpm install
 ```
 
 Run the fast unit and service suites (no Docker required):
 
 ```sh
-npm test
+pnpm test
 ```
 
 Run the end-to-end suite against a local `wrangler dev` Worker:
 
 ```sh
-npm run test:e2e
+pnpm run test:e2e
 ```
 
 The e2e command loads `docker/.env.testing`, starts the Postgres, Qdrant, Redis,
@@ -151,16 +154,16 @@ and containers down when the run finishes.
 
 Useful switches:
 
-- `E2E_KEEP_SERVICES=true npm run test:e2e` keeps the test containers running
+- `E2E_KEEP_SERVICES=true pnpm run test:e2e` keeps the test containers running
   for debugging.
-- `E2E_SKIP_SERVICES=true npm run test:e2e` skips container startup when the
+- `E2E_SKIP_SERVICES=true pnpm run test:e2e` skips container startup when the
   services are already running.
 
 The Worker bindings used by the suite are committed in `.dev.vars.testing` and
 contain local-only placeholders. Never put real credentials in that file.
 
-`npm test` intentionally stays fast: the live Redis tests are skipped there and
-only run as part of `npm run test:e2e`.
+`pnpm test` intentionally stays fast: the live Redis tests are skipped there and
+only run as part of `pnpm run test:e2e`.
 
 ## Deployment
 
@@ -170,34 +173,34 @@ top-level `vars` block of `wrangler.jsonc`; the staging values live under
 
 ```sh
 # Production
-npm run deploy
+pnpm run deploy
 
 # Staging
-npm run deploy:staging
+pnpm run deploy:staging
 
 # Build the bundle without publishing
-npm run deploy:dry-run
+pnpm run deploy:dry-run
 ```
 
 Provision Worker secrets once per environment. Production uses the top-level
 Worker; staging needs `--env staging`:
 
 ```sh
-npx wrangler secret put <NAME>
-npx wrangler secret put <NAME> --env staging
+pnpm exec wrangler secret put <NAME>
+pnpm exec wrangler secret put <NAME> --env staging
 ```
 
 Apply database migrations before deploying code that depends on them:
 
 ```sh
-npx dbmate --url "$DATABASE_URL" --no-dump-schema up
+pnpm exec dbmate --url "$DATABASE_URL" --no-dump-schema up
 ```
 
 To roll back, list the deployed versions and roll back to the previous one:
 
 ```sh
-npx wrangler versions list --name mecha-agent-server
-npx wrangler rollback <version-id> --name mecha-agent-server
+pnpm exec wrangler versions list --name mecha-agent-server
+pnpm exec wrangler rollback <version-id> --name mecha-agent-server
 ```
 
 CI deploys staging on pushes to `main` and production on `v*` tags. The
